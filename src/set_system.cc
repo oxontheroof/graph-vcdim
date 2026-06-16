@@ -1,4 +1,5 @@
 #include <sstream>
+#include <limits>  // added to fix 'numeric_limits is not a member of std'
 
 #include "set_system.hh"
 

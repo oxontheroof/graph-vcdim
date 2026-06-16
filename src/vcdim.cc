@@ -5,6 +5,7 @@
 #include <utility>
 #include <algorithm>
 #include <queue>
+#include <limits>  // added to fix 'numeric_limits is not a member of std'
 
 #include "integers.hh"
 #include "vcdim.hh"

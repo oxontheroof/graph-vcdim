@@ -38,6 +38,13 @@ Test it with:
 _build/main vcdim unit_data/BIOGRID-SYSTEM-Dosage_Rescue-3.4.145.bcc.edgelist
 ```
 
+For testing only the search of lower bounds :
+
+```sh
+_build/main vcdim-lb unit_data/ 64
+```
+
+
 ## Graph format
 
 One edge per line with two space separated numbers. Lines beginning with a `#` are considered as comments.  For example:
