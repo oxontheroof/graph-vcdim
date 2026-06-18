@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cstdint>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
@@ -250,7 +251,7 @@ uint vcdim::compute_vcdim(ordering ord,
     nodes.clear();
     std::vector<uint> high_deg_ubs;
     for (node u : g.nodes()) {
-        if (local_ub_cont[u] > lower_bound) {
+        if (local_ub_cont[u] > lower_bound) {  // === pourquoi inégalité stricte ? === //
             nodes.push_back(u);
             in_nodes[u] = true;
             high_deg_ubs.push_back(local_ub_cont[u]);
@@ -353,8 +354,8 @@ uint vcdim::compute_vcdim(ordering ord,
         
     } 
 
-    assert(kcore_ub_cont.size() >= g.nb_nodes());
-        
+    assert(kcore_ub_cont.size() >= g.nb_nodes());  // à partir d'ici, c'est CE TABLEAU qui remplace local_ub_cont
+    
     
     // --- Use local upper bounds (on shat. set included in N[u] for all u) ---
 
@@ -362,7 +363,7 @@ uint vcdim::compute_vcdim(ordering ord,
         
     if (local_ubs) {
         compute_local_upper_bounds(1);
-        nb_loc_max = update_upper_bound();
+        nb_loc_max = update_upper_bound();  // retourne le nb de nodes qui ont une local_ub_qqch maximale
     }
 
 
@@ -429,6 +430,8 @@ uint vcdim::compute_vcdim(ordering ord,
                 compute_shattered_with(local_ub_cont[x],
                                        x_ball.begin(), x_ball.end(),
                                        empty_shat_set, 0);
+
+                // on laisse compute_shattered_with faire tout le reste : ici, juste initialisation avec x1 et la boule
 
             } else {
 
@@ -832,6 +835,7 @@ void vcdim::compute_local_upper_bounds(uint nb_opt_max) {
                   [this](const node u, const node v) {
                       return rank[u] > rank[v]; // small rank last
               });
+        
 
         auto [lb, ub, bs] = local_bounds(x_ball, local_ub_inter[u],
                                          nb_opt_max);

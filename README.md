@@ -41,7 +41,7 @@ _build/main vcdim unit_data/BIOGRID-SYSTEM-Dosage_Rescue-3.4.145.bcc.edgelist
 For testing only the search of lower bounds :
 
 ```sh
-_build/main vcdim-lb unit_data/ 64
+_build/main vcdim-lb unit_data/com-dblp.ungraph.txt 64
 ```
 
 

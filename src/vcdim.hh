@@ -5,6 +5,7 @@
 #include "partition.hh"
 
 using mask = std::size_t; // We can compute VCdim up to word size.
+//  --> VCDim >= 64 will crash
 
 struct shat_set_table {
     std::vector<uint> table; // table[i] counts the number of neighborhoods separating subset i of elts from other (i.e. having trace i on elts), where i is a bit mask coding a subset of elts, jth lowest bit coding the presence of elts[j].
