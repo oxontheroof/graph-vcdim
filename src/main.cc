@@ -128,7 +128,7 @@ int main (int argc, char **argv) {
             ordering ord = ordering(opt_uint_arg(1));
             bool kcore_ubs = bool(opt_uint_arg(1));
             bool local_ubs = bool(opt_uint_arg(0));
-            bool reduce = bool(opt_uint_arg(0));
+            bool reduce = bool(opt_uint_arg(1));  // replaced 0 by 1
             bool sparse = bool(opt_uint_arg(0));
             bool ball2 = bool(opt_uint_arg(1));
             std::cout << vcg.compute_vcdim(ord, kcore_ubs, local_ubs, reduce,

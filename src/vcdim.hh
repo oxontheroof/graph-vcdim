@@ -7,6 +7,8 @@
 using mask = std::size_t; // We can compute VCdim up to word size.
 //  --> VCDim >= 64 will crash
 
+
+// The struct for T and lemma 1
 struct shat_set_table {
     std::vector<uint> table; // table[i] counts the number of neighborhoods separating subset i of elts from other (i.e. having trace i on elts), where i is a bit mask coding a subset of elts, jth lowest bit coding the presence of elts[j].
     shat_set_table(uint n) : table(1, n) {} // Prepared for empty set.
@@ -72,7 +74,9 @@ public:
                        uint maxvisits = 64, // param for greedy_vcdim_lb()
                        bool just_overhead = false // stop before main loop
                        ) ;
-    uint compute_vcdim_loc() ;
+    // uint compute_vcdim_loc() ;
+    // DELETED on simplify branch
+    
     uint greedy_vcdim_lb(const uint maxvisits = 64) ;
     
     std::vector<uint> kcore_elim_ub(const std::vector<uint> & rank) ; // compute local_ub_cont bounds based on a kcore like elimination according to ordering given by [rank].
@@ -126,7 +130,9 @@ private:
     
     uint update_upper_bound() ; // update upper_bound according to the maximum of local upper bounds, returns the number of nodes with local_ub equal to upper_bound
 
-    void sort_nodes_by_ub_score() ; // put first nodes that make many local_ub go down when removed
+    // void sort_nodes_by_ub_score() ; // put first nodes that make many local_ub go down when removed
+    // ============= DELETED in simplify ============= //
+    
 
     std::vector<uint> sort_kcore_ub() ; // compute kcore elimination ordering based on getting good local_ub_cont bounds which are returned.
 

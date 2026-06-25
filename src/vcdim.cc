@@ -5,7 +5,7 @@
 #include <fstream>
 #include <utility>
 #include <algorithm>
-#include <queue>
+// #include <queue>
 #include <limits>  // added to fix 'numeric_limits is not a member of std'
 
 #include "integers.hh"
@@ -354,7 +354,7 @@ uint vcdim::compute_vcdim(ordering ord,
         
     } 
 
-    assert(kcore_ub_cont.size() >= g.nb_nodes());  // à partir d'ici, c'est CE TABLEAU qui remplace local_ub_cont
+    assert(kcore_ub_cont.size() >= g.nb_nodes());  // à partir d'ici, que fait-on avec ce tableau ?
     
     
     // --- Use local upper bounds (on shat. set included in N[u] for all u) ---
@@ -363,7 +363,8 @@ uint vcdim::compute_vcdim(ordering ord,
         
     if (local_ubs) {
         compute_local_upper_bounds(1);
-        nb_loc_max = update_upper_bound();  // retourne le nb de nodes qui ont une local_ub_qqch maximale
+        nb_loc_max = update_upper_bound();  
+        // retourne le nb de nodes qui ont une local_ub_qqch maximale
     }
 
 
@@ -395,6 +396,7 @@ uint vcdim::compute_vcdim(ordering ord,
         assert(rank[x] == xi);
         progress(xi, nodes.size(),1);
 
+        // pourrait être fait avant, pour plus de clarté  ??
         local_ub_cont[x] = std::min(local_ub_cont[x],
                                     std::max(lower_bound, kcore_ub_cont[x]));
         
@@ -444,22 +446,28 @@ uint vcdim::compute_vcdim(ordering ord,
             
         if (lower_bound >= upper_bound) break;
 
+        // EXPLICATION : on ne va plus jamais utiliser x à partir d'ici; 
+        // mais quand est-ce qu'on a pu modifier local_ub_inter[y] ?
+
         if (local_ubs) { // update local upper bounds when excluding x:
             for(node y : g.neighbors(x)) {
-                local_ub_inter[y].pop_back();
-                uint ub = local_ub_inter[y].back();
+                local_ub_inter[y].pop_back();  // retire la dernière des ub sur des sh. sets dans {y, ...} --- est-ce bien y ?
+                uint ub = local_ub_inter[y].back();  // l' 'avant-dernier' élément de cet ensemble, donc
                 if (ub < local_ub[y]) {
                     if (local_ub[y] >= upper_bound) {
                         assert(nb_loc_max > 0);
                         --nb_loc_max;
                     }
-                    local_ub[y] = ub;
+                    local_ub[y] = ub;   // LE BUT = ICI : la ub de y est mise à jour pour la suite
                 }
             }
-            if (nb_loc_max == 0) {
+
+            if (nb_loc_max == 0) {      // on aurait retiré toutes les local_ub maximales
                 nb_loc_max = update_upper_bound();
                 if (lower_bound >= upper_bound) break;
             }
+                // NB : est-ce qu'on ne peut pas améliorer cette étape avec un tas ?
+
         }
         
     }
@@ -474,6 +482,7 @@ uint vcdim::compute_vcdim(ordering ord,
 }
 
 
+// THIS is the interesting part / DFS
 uint vcdim::compute_shattered_with
     (uint loc_ub,
      std::vector<node>::iterator x_ball_it, // cur. node in array of candidates
@@ -492,6 +501,8 @@ uint vcdim::compute_shattered_with
     mask mask_x = mask(1) << size;
     uint loc_ub_max = 0;
     bool continue_growing = true;
+
+    // !! est-ce que le -1 est bien placé ?
     uint min_size_part = 1 << (lower_bound + 1 - size - 1); // minimum size of parts to allow to grow to a shattered set of size lower_bound+1 or more
     for (node u : g.neighbors(x)) {
         mask y_u = node_mask[u]; // trace of u on parent shat set (without x)
@@ -499,7 +510,7 @@ uint vcdim::compute_shattered_with
         table[y_u] -= 1; // was counted before adding x
         if (table[y_u] < min_size_part) {
             return lower_bound; // cannot grow > lower_bound
-        } else if (table[y_u] <= 1) {
+        } else if (table[y_u] <= 1) {  // is that test really useful ? 
             continue_growing = false; // cannot split into two classes
         }
         y_u ^= mask_x;      // trace with x
@@ -660,173 +671,16 @@ uint vcdim::compute_shattered_all
     return max_shat;
 }
 
+// ============= DELETE compute_vcdim_loc ============= //
 
-uint vcdim::compute_vcdim_loc() {
-
-    init_bounds();
-    greedy_vcdim_lb();
-    
-    if (nodes.size() == 0) return lower_bound;
-
-    std::vector<uint> kcore_rank = g.kcore_ranking();
-    
-    // Ordering for processing nodes: high deg first to have local upper bounds decrease faster.
-    std::sort(nodes.begin(), nodes.end(),
-              [this](const node u, const node v) {
-                  // BOF: return kcore_rank[u] < kcore_rank[v];
-                  //return ball_size[u] < ball_size[v]; //BS+ DIMES: 8m36
-                  /*
-                  return log_2(ball_size[u]) < log_2(ball_size[v])//lBS+,UB+ : 7m53
-                             || (log_2(ball_size[u]) == log_2(ball_size[v])
-                                 && local_ub[u] < local_ub[v]
-                                 );
-                  */
-                  return local_ub[u] < local_ub[v] 
-                         || (local_ub[u] == local_ub[v]
-                             && (local_ub_cont[u] < local_ub_cont[v]
-                                 || (local_ub_cont[u] == local_ub_cont[v]
-                                     && local_lb[u] < local_lb[v]))
-                             );
-                  //lDEG-,BS+ : 4m1 // better local_ub in the end but slower
-                  /*
-                  return local_ub_cont[u] < local_ub_cont[v] //lDEG+,BS+ : 4m1
-                         || (local_ub_cont[u] == local_ub_cont[v]
-                             && ball_size[u] < ball_size[v]
-                             );
-                  */
-                  
-              });
-
-    // helps for finding higher lb quickly: (helps for lBS+,UB+ and BS+)
-    /*
-    for (uint i = 0, j = nodes.size() - 1 - i; i != 9; i+=3, j-=1) {
-        std::swap(nodes[i], nodes[j]);
-    }
-    */
-    
-    /* Random: // DIMES: 4m39
-    for (uint i = nodes.size(); i > 1; --i) {
-        uint j = std::rand() % i;
-        std::swap(nodes[i-1], nodes[j]);
-    }
-    */
-
-    // std::vector<uint> kcore_ub_cont = kcore_elim_ub(g.kcore_ranking()); // good bounds but bad ordering
-
-    // sort_nodes_by_ub_score(); // does not seem a good idea
-
-    //sort_kcore_ub();
-    
-    for (uint i = 0; i < nodes.size(); ++i) { rank[nodes[i]] = i;}
-
-    //std::vector<uint> kcore_rank = g.kcore_ranking();
-    std::vector<uint> rank_all(g.nb_nodes());
-    // high deg nodes after:
-    for (node u : g.nodes()) {
-        if (in_nodes[u]) rank_all[u] = g.nb_nodes() + rank[u];
-        else rank_all[u] = kcore_rank[u];
-    }
-    std::vector<uint> kcore_ub_cont = kcore_elim_ub(rank_all);
-    
-    // Update local bounds restricted to high deg nodes (those in [nodes]):
-    compute_local_upper_bounds(upper_bound - lower_bound);
-    uint nb_loc_max = update_upper_bound();
-    std::cerr <<" deg with high deg nodes: ";
-    distrib(g.nb_nodes(),
-            [this](size_t i) { return local_ub_inter[i].size(); }).print(std::cerr);
-    std::cerr <<" local_ub2: ";
-    distrib(g.nb_nodes(),
-            [this](size_t i) { return local_ub[i]; }).print(std::cerr);
-    std::cerr <<" highdegnodes: ";
-    distrib(nodes.size(),
-            [this](size_t i) { return g.degree(nodes[i]); }).print(std::cerr);
-    std::cerr <<" highdegnodes with high deg: ";
-    distrib(nodes.size(),
-            [this](size_t i) { return local_ub_inter[nodes[i]].size(); }).print(std::cerr);
-    std::cerr <<" ballsize: ";
-    distrib(nodes.size(),
-            [this](size_t i) { return ball_size[nodes[i]]; }).print(std::cerr);
-    std::cerr <<" local_lb2highdeg: ";
-    distrib(nodes.size(),
-            [this](size_t i) { return local_lb[nodes[i]]; }).print(std::cerr);
-    std::cerr <<" local_ub2highdeg: ";
-    distrib(nodes.size(),
-            [this](size_t i) { return local_ub[nodes[i]]; }).print(std::cerr);
-     if (lower_bound >= upper_bound) return lower_bound;
-
-    // Scan all shattered subsets of high deg nodes:
-     for (uint xi = 0; xi < nodes.size(); ++xi) { 
-        node x = nodes[xi]; // Search shattered sets S containing x:
-        assert(rank[x] == xi);
-        progress(xi, nodes.size(),1);
-
-        local_ub_cont[x] = std::min(local_ub_cont[x], std::max(lower_bound, kcore_ub_cont[x]));
-        
-        if (local_ub_cont[x] > lower_bound) {
-            // Compute B(x,2):
-            part.init();
-            for (node v : g.neighbors(x)) {
-                part.split_left(g.neighbors(v));
-            }
-            x_ball.clear();
-            for (node y : part) {
-                if (rank[y] >= xi && local_ub_cont[y] > lower_bound) {
-                    x_ball.push_back(y);
-                }
-            }
-            std::sort(x_ball.begin(), x_ball.end(),
-                      [this,x](const node u, const node v) {
-                          return u == x
-                              || (v != x && rank[u] < rank[v]);
-                      });
-            assert(x_ball.front() == x);
-
-            compute_shattered_with(local_ub_cont[x],
-                                   x_ball.begin(),
-                                   x_ball.end(),
-                                   empty_shat_set, 0);
-        }
-            
-        if (lower_bound >= upper_bound) break;
-        
-        // update local upper bounds when excluding x:
-        for(node y : g.neighbors(x)) {
-            local_ub_inter[y].pop_back();
-            uint ub = local_ub_inter[y].back();
-            if (ub < local_ub[y]) {
-                if (local_ub[y] >= upper_bound) {
-                    assert(nb_loc_max > 0);
-                    --nb_loc_max;
-                }
-                local_ub[y] = ub;
-            }
-        }
-        if (nb_loc_max == 0) {
-            nb_loc_max = update_upper_bound();
-            if (lower_bound >= upper_bound) break;
-        }
-        
-    }
-
-    return lower_bound;
-}
-
- 
 
 void vcdim::compute_local_upper_bounds(uint nb_opt_max) {
     local_ub_inter.clear(g.nb_nodes());
 
     for (node u : g.nodes()) {
-
-        /*
-        if (g.degree(u) <= lower_bound && local_ub_cont[u] <= lower_bound) {
-            local_ub[u] = lower_bound;
-            continue;
-        }
-        */
         
 
-        // Sort neighborhood of u:
+        // Sort neighborhood of u (by processing order)
         x_ball.clear();
         for (node v : g.neighbors(u)) {
             if (in_nodes[v]) { x_ball.push_back(v); }
@@ -853,7 +707,7 @@ std::tuple<uint, uint, uint> vcdim::local_bounds(const std::vector<node> & set,
                                                  uint nb_opt_max)
 {
     partial_ub.clear();
-    partial_ub.reserve(set.size() + 1);
+    partial_ub.reserve(set.size() + 1);  // ============== à quoi sert la dernière case ? ==> première = emptyset.
     // partial_ub[i] will contain an upper bound on the size of a shattered subset included in the first i nodes of set.
     partial_ub.push_back(0); // ub=0 when no node is included
 
@@ -951,7 +805,7 @@ uint vcdim::update_upper_bound() {
             if (local_ub[u] == loc_ub_max) {
                 ++nb;
             } else {
-                loc_ub_max = local_ub[u];
+                loc_ub_max = local_ub[u];  // seems to be the interesting local ub ...
                 nb = 1;
             }
         }
@@ -966,93 +820,7 @@ uint vcdim::update_upper_bound() {
 }
 
 
-
-
-
-void vcdim::sort_nodes_by_ub_score() {
-
-    std::vector<uint> ub_lb(g.nb_nodes(), 0), score(g.nb_nodes(), 0);
-    std::vector<bool> was_one(g.nb_nodes(), false);
-    
-    for (node u : g.nodes()) {
-        if (local_ub[u] > lower_bound) {
-            ub_lb[u] = local_ub[u] - lower_bound;
-            if (ub_lb[u] == 1) { // target mainly those easier to bring to lb
-                was_one[u] = true;
-                for (node v : g.neighbors(u)) {
-                    if (local_ub_cont[v] > lower_bound) { // high deg node
-                        score[v] += 1;
-                    }
-                }
-            }
-        }
-    }
-
-    using val = std::pair<node, uint>;
-    using cont = std::vector<val>;
-    auto cmp = [this](const val & us, const val & vs) {
-        node u = us.first, v = vs.first;
-        return us.second < vs.second
-            || (us.second == vs.second
-                && (local_ub_cont[u] > local_ub_cont[v]
-                         || (local_ub_cont[u] == local_ub_cont[v]
-                             && ball_size[u] > ball_size[v]
-                             )
-                    ));
-        };
-    std::priority_queue<val, cont, decltype(cmp)> queue(cmp);
-
-    for (node u : nodes) { queue.push(val{u, score[u]}); }
-
-    assert(nodes.size() == queue.size());
-    for (node u : nodes) { in_nodes[u] = false; }
-    nodes.clear();
-    for (std::cerr<<"scores :"; ! queue.empty(); queue.pop()) {
-        const val & xs = queue.top();
-        node x = xs.first;
-        if (score[x] != xs.second || in_nodes[x]) continue;
-        nodes.push_back(x);
-        in_nodes[x] = true;
-        uint real_score = 0;
-        for (node v : g.neighbors(x)) {
-            if (ub_lb[v] > 0) {
-                // recompute v's upper bound
-                x_ball.clear();
-                for (node y : g.neighbors(v)) {
-                    if (local_ub_cont[y] > lower_bound && ! in_nodes[y]) {
-                        x_ball.push_back(y);
-                    }
-                }
-                auto [_, ub, __] = local_bounds(x_ball, local_ub_inter[v],
-                                                 upper_bound - lower_bound);
-                ub_lb[v] = ub - lower_bound;
-                if (ub_lb[v] == 0 && was_one[v]) { // no more score
-                    ++real_score;
-                    for (node y : g.neighbors(v)) {
-                        if (local_ub_cont[y] > lower_bound // high deg node
-                            && ! in_nodes[y]) {
-                            score[y] -= 1;
-                            queue.push(val{y, score[y]});
-                        }
-                    }
-                } else if (false && ub_lb[v] == 1 && ! was_one[v]) { // re-score ?
-                    for (node y : g.neighbors(v)) {
-                        if (local_ub_cont[y] > lower_bound // high deg node
-                            && ! in_nodes[y]) {
-                            score[y] += 1;
-                            queue.push(val{y, score[y]});
-                        }
-                    }
-                }
-            }
-        }
-        std::cerr << x <<","<< score[x] <<","<< real_score
-                  <<","<< ball_size[x] <<" ";
-    }
-    std::cerr <<"\n"<< nodes.size() <<" high deg nodes\n";
-
-}
-
+// ============= sort_nodes_by_ub_score DELETED in simplify ============= //
 
 std::vector<uint> vcdim::sort_kcore_ub() {
 
@@ -1195,7 +963,7 @@ std::vector<uint> vcdim::sort_kcore_ub() {
     return ub_cont;
 }
 
-
+// =========  What does this do ? ============= //
 std::vector<uint> vcdim::kcore_elim_ub(const std::vector<uint> & rank) {
     // Compute coreness of each node according to rank order:
     std::vector<uint> higher_deg(g.nb_nodes());
@@ -1276,7 +1044,8 @@ std::vector<uint> vcdim::kcore_elim_ub(const std::vector<uint> & rank) {
 void vcdim::reduce_graph(uint lb) {
     if (lb == 0) { lb = lower_bound + 1; }
     
-    x_ball.clear();
+    // !!!!!!!  x_ball n'est pas du tout une ball, juste H (pour l'instant)
+    x_ball.clear();  
     for (node u : g.nodes()) {
         if (local_ub_cont[u] >= lb) {
             x_ball.push_back(u);
@@ -1288,11 +1057,16 @@ void vcdim::reduce_graph(uint lb) {
     for (node u : x_ball) { part.split_left(g.neighbors(u)); }
     std::cerr << part.nb_parts() <<" parts vs "<< g.nb_nodes()
               <<" nodes, for "<< x_ball.size() <<" high deg nodes\n";
+
+
     for (uint i = 0; i < part.nb_elts() ; ) {
         // keep a representant of the part with min degree
-        node u = part[i];
+        node u = part[i];  // le premier de la part
         uint deg_u = x_ball.size(); // some upper bound
         auto [ left, right ] = part.part_bounds(u);
+        // la partition est stockée sur un vector, les parties sont des intervalles
+        // on compresse chaque intervalle à une lg 1 à chaque passage : d'où la boucle en nb_elts() ...
+
         for (uint j=left; j < right; ++j) { // scan part
             node v = part[j];
             if (local_ub_cont[v] >= lb) {
@@ -1305,18 +1079,23 @@ void vcdim::reduce_graph(uint lb) {
                     ++deg_v;
                 }
             }
-            if (deg_v < deg_u) { u = v; }
+            if (deg_v < deg_u) { u = v; deg_u = deg_v; }  // et pas deg_u = deg_v ? --> RAJOUT
         }
+
+        // u est le représentant choisi (degré minimal dans H)
         if (local_ub_cont[u] < lb) {// not in x_ball
             x_ball.push_back(u); // need to add a representant
         }
         i = right; // first index in next part
     }
+    // on a augmenté la taille de x_ball = H + représentants (bcp d'éléments dans l'inter.)
     std::cerr <<"subset size: "<< x_ball.size() <<"\n";
+
 
     std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
     std::vector<node> mapping(g.nb_nodes(), node(-1));
     
+    // on se réduit juste à ça, donc
     g = g.induced_subgraph(x_ball, mapping);
 
     for (uint i=0; i < x_ball.size(); ++i) {
@@ -1324,6 +1103,8 @@ void vcdim::reduce_graph(uint lb) {
                && (i == 0 || mapping[i-1] <= mapping[i]));
         mapping_to_orig[i] = mapping_to_orig[mapping[i]];
     }
+
+    // il y a encore des jumeaux, car on a laissé TOUS les éléments de H ...
     std::vector<node> twins = g.twin_classes();
     std::cerr << twins.size() <<" twin classes\n";
 
@@ -1341,6 +1122,7 @@ void progress(uint xi, size_t sz, uint incr) { // printerr progress [i/sz]
 
 
 
+// ============= WHAT is this ? =========== //
 
 void vcdim::sparse_ub_cont(uint incr, bool ball2) {
     std::vector<uint> ball_seen(g.nb_nodes(), false);
@@ -1393,11 +1175,15 @@ void vcdim::sparse_ub_cont(uint incr, bool ball2) {
 
 
 
+// ===============  THINGS BELOW don't serve for above ============== //
+
+
 bool exists_subset_shattered(const graph& g, partition& p,
                              const set_elts& neighb,
                              uint i, uint size, set_sets& s);
     
 
+// THIS should be the very basic algorithm for computing the VCdim
 uint vcdim_lower_bound(const graph& g, const bool exact_vcdim) {
     uint lb = 0, ub = log_2(g.nb_nodes());
     partition p(g.nb_nodes());
