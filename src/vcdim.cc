@@ -520,7 +520,8 @@ uint vcdim::compute_shattered_with
 
         y_u ^= mask_x;      // trace with x
         
-        if (++table[y_u] >= min_size_part) {  // one more neighbor with trace y_u
+        if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
+            //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
             --nb_below_min_size_part;
         }
         
