@@ -1127,7 +1127,9 @@ std::vector<uint> vcdim::kcore_elim_ub(const std::vector<uint> & rank) {
 
 
 void vcdim::reduce_graph() {  ////////////:: TODO change name
-    
+    // change to bool, for 'if reducted', when it will be for target graph
+    // also : make all possible reductions here (H, then G, [then ???])
+
     
     // x_ball = juste H (pour l'instant) (?)
     x_ball.clear();
@@ -1163,29 +1165,29 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
         node u = part[i];  // first node in the part
 
 
-        // is the thing on the degree really useful ???? (same part => same deg on H)
-
-        uint deg_u = x_ball.size(); // some upper bound on the degree on H
         auto [ left, right ] = part.part_bounds(u);
-        // la partition est stockée sur un vector, les parties sont des intervalles
-        for (uint j=left; j < right; ++j) { // scan part
-            node v = part[j];
-            if (g.degree(v) >= least_deg) {
-            // if (local_ub_cont[v] >= lb) {
-                u = v; // ok already in x_ball
-                break;
-            }
-            uint deg_v = 0;
-            for (node w : g.neighbors(v)) {
-                if (g.degree(w) >= least_deg) {
-                // if (local_ub_cont[w] >= lb) {
-                    ++deg_v;
-                }
-            }
-            if (deg_v < deg_u) { u = v; deg_u = deg_v; }  // et pas deg_u = deg_v ? --> RAJOUT
-        }
+        
+        // uint deg_u = x_ball.size(); // some upper bound on the degree on H
+        // // la partition est stockée sur un vector, les parties sont des intervalles
+        // for (uint j=left; j < right; ++j) { // scan part
+        //     node v = part[j];
+        //     if (g.degree(v) >= least_deg) {
+        //     // if (local_ub_cont[v] >= lb) {
+        //         u = v; // ok already in x_ball
+        //         break;
+        //     }
+        //     uint deg_v = 0;
+        //     for (node w : g.neighbors(v)) {
+        //         if (g.degree(w) >= least_deg) {
+        //         // if (local_ub_cont[w] >= lb) {
+        //             ++deg_v;
+        //         }
+        //     }
+        //     if (deg_v < deg_u) { u = v; deg_u = deg_v; }  // et pas deg_u = deg_v ? --> RAJOUT
+        // }
 
-        // déjà : on n'a pas enlevé les gens dans  
+        /// STOPSTOPSTOP
+        // déjà : on n'a pas enlevé les gens dans H, et le critère du degré n'est pas utile
 
         // u est le représentant choisi (degré minimal dans H)
         if (g.degree(u) < least_deg) {
@@ -1194,7 +1196,8 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
         }
         i = right; // first index in next part
     }
-    // on a augmenté la taille de x_ball = H + représentants (bcp d'éléments dans l'inter.)
+    // ============  DONC CECI peut être amélioré ... :
+    // on a augmenté la taille de x_ball = H + représentants
     std::cerr <<"subset size: "<< x_ball.size() <<"\n";
 
 
