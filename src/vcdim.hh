@@ -72,8 +72,9 @@ public:
                        bool sparse = false, // sparse pass first
                        bool ball2 = true, // restrict search to B(x_1,2)
                        uint maxvisits = 64, // param for greedy_vcdim_lb()
-                       bool just_overhead = false // stop before main loop
-                       ) ;
+                       bool just_overhead = false, // stop before main loop
+                       bool reverse_dfs = false // reverse the order of dfs, see idea before 
+                        ) ;
     // uint compute_vcdim_loc() ;
     // DELETED on simplify branch
     

@@ -222,7 +222,8 @@ uint vcdim::compute_vcdim(ordering ord,
                           bool sparse,
                           bool ball2,
                           uint maxvisits,
-                          bool just_overhead
+                          bool just_overhead,
+                          bool reverse_dfs
                           ) {
 
     std::cerr <<"Params: ordering="<< ord
@@ -380,8 +381,16 @@ uint vcdim::compute_vcdim(ordering ord,
         return 0;
     }
 
+
+    // here : do some reductions
+
     
     // ---- Main loop: scan all shattered subsets of high deg nodes --------
+
+    if (reverse_dfs) {
+        // We want to make the search in reverse order, with upper bound
+    }
+
 
     std::vector<uint> ball_seen(g.nb_nodes(), false);
 
@@ -502,9 +511,9 @@ uint vcdim::compute_shattered_with
     uint loc_ub_max = 0;
     bool continue_growing = true;
 
-    uint nb_below_min_size_part = 1 << size;
+    // uint nb_below_min_size_part = 1 << size;
 
-    // !! on peut simplifier ici : size est la taille avant
+    
     uint min_size_part = 1 << (lower_bound - size); // minimum size of parts to allow to grow to a shattered set of size lower_bound+1 or more
     for (node u : g.neighbors(x)) {
         mask y_u = node_mask[u]; // trace of u on parent shat set (without x)
@@ -520,10 +529,12 @@ uint vcdim::compute_shattered_with
 
         y_u ^= mask_x;      // trace with x
         
-        if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
-            //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
-            --nb_below_min_size_part;
-        }
+
+        ++table[y_u];
+        // if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
+        //     //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
+        //     --nb_below_min_size_part;
+        // }
         
         if (y_u == (mask_x << 1) - 1) { // u is neighbor of all shat_set
             loc_ub_max = std::max(loc_ub_max, local_ub[u]);
@@ -532,17 +543,16 @@ uint vcdim::compute_shattered_with
     loc_ub = std::min(loc_ub, loc_ub_max);
     
     // with nb_below..., we can shorten this 
-    
-    // for (mask y = mask_x; y < (mask_x << 1); ++y) {
-    //     if (table[y] < min_size_part) {
-    //         return lower_bound; // cannot grow > lower_bound
-    //     } else if (table[y] <= 1) {
-    //         continue_growing = false; // cannot split into two classes
-    //     }
-    // }
+    for (mask y = mask_x; y < (mask_x << 1); ++y) {
+        if (table[y] < min_size_part) {
+            return lower_bound; // cannot grow > lower_bound
+        } else if (table[y] <= 1) {
+            continue_growing = false; // cannot split into two classes
+        }
+    }
     
     // ... into this :
-    if (nb_below_min_size_part > 0) {return lower_bound;}
+    // if (nb_below_min_size_part > 0) {return lower_bound;}
     
     shat_set.push_back(x);
     ++size;

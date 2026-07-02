@@ -131,8 +131,9 @@ int main (int argc, char **argv) {
             bool reduce = bool(opt_uint_arg(1));  // replaced 0 by 1
             bool sparse = bool(opt_uint_arg(0));
             bool ball2 = bool(opt_uint_arg(1));
+            bool reverse_dfs = bool(opt_uint_arg(0));
             std::cout << vcg.compute_vcdim(ord, kcore_ubs, local_ubs, reduce,
-                                           sparse, ball2)
+                                           sparse, ball2, reverse_dfs)
                       << std::endl;
         } else if (com == "vcdimopt") {
             ordering ord = ordering(std::stoi(args[i++]));
