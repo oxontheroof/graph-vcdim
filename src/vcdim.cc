@@ -502,7 +502,7 @@ uint vcdim::compute_shattered_with
     uint loc_ub_max = 0;
     bool continue_growing = true;
 
-    uint nb_below_min_size_part = 1 << size;
+    // uint nb_below_min_size_part = 1 << size;
 
     // !! on peut simplifier ici : size est la taille avant
     uint min_size_part = 1 << (lower_bound - size); // minimum size of parts to allow to grow to a shattered set of size lower_bound+1 or more
@@ -520,10 +520,11 @@ uint vcdim::compute_shattered_with
 
         y_u ^= mask_x;      // trace with x
         
-        if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
-            //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
-            --nb_below_min_size_part;
-        }
+        ++table[y_u];
+        // if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
+        //     //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
+        //     --nb_below_min_size_part;
+        // }
         
         if (y_u == (mask_x << 1) - 1) { // u is neighbor of all shat_set
             loc_ub_max = std::max(loc_ub_max, local_ub[u]);
@@ -533,16 +534,16 @@ uint vcdim::compute_shattered_with
     
     // with nb_below..., we can shorten this 
     
-    // for (mask y = mask_x; y < (mask_x << 1); ++y) {
-    //     if (table[y] < min_size_part) {
-    //         return lower_bound; // cannot grow > lower_bound
-    //     } else if (table[y] <= 1) {
-    //         continue_growing = false; // cannot split into two classes
-    //     }
-    // }
+    for (mask y = mask_x; y < (mask_x << 1); ++y) {
+        if (table[y] < min_size_part) {
+            return lower_bound; // cannot grow > lower_bound
+        } else if (table[y] <= 1) {
+            continue_growing = false; // cannot split into two classes
+        }
+    }
     
     // ... into this :
-    if (nb_below_min_size_part > 0) {return lower_bound;}
+    // if (nb_below_min_size_part > 0) {return lower_bound;}
     
     shat_set.push_back(x);
     ++size;
