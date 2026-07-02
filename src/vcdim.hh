@@ -3,9 +3,9 @@
 #include "set_system.hh"
 #include "graph.hh"
 #include "partition.hh"
+#include <vector>
 
 using mask = std::size_t; // We can compute VCdim up to word size.
-//  --> VCDim >= 64 will crash
 
 
 // The struct for T and lemma 1
@@ -22,9 +22,28 @@ struct shat_set_table {
 
 enum ordering { ord_kcore = 1, ord_degree = 2, ord_locub = 3, ord_random = 4, ord_degree_dec = 5 }; // order high deg nodes according to a kcore elimination, non-decr degree, non-decr local ub
 
-class vcdim {
-    // WE MODIFY THE CLASS FOR REVERSE_DFS : typically lb -> ub, and other things are left unchanged
 
+
+class target_graph {
+    graph g;  // the graph we consider
+    std::vector<node> h;  // the candidates for a shattered set
+    uint target;  // the vcdim we want to check for
+
+
+    /* operations we will want to perform :
+        - create from a vcdim class (from scratch, unreduced)
+        - apply reductions (lots of, in chain)
+        - launch a DFS
+
+        - things like computing MD / decompositions ...
+    
+    */
+};
+
+
+
+class vcdim {
+    // WE MODIFY THE CLASS FOR REVERSE_DFS : we add a new attribute 'target'
 
     graph g;
     std::vector<node> mapping_to_orig; // Maps a node in the current graph to a node in the original graph.
@@ -32,6 +51,11 @@ class vcdim {
     set_elts shat_set; // Current shattered set explored (top of the stack).
     shat_set_table empty_shat_set; // Table corresponding to an empty shat set.
     std::vector<uint> ball_size; // Size of ball of radius 2 of a node.
+    
+
+    // ===================================================================
+    // LOCAL UPPER BOUNDS : use the existing implementations for reduction !!
+
     std::vector<uint> local_ub; // ub of a shattered set included in S = N[x].
             /* Note: An upper bound of any shattered set included in a set S of
                nodes can be obtained by partition refinement:
@@ -52,6 +76,9 @@ class vcdim {
            |N[x]|=deg(x)+1, and S-{x} has size at most log_2(deg(x)+1),
            implying |S| <= 1 + log_2(deg(x)+1).
          */
+    
+
+
     std::vector<uint> local_lb; // Lower bound of the maximum size of a shattered set included in N[x].
     std::vector<node> x_ball; // Store the ball around a node.
     std::vector<uint> deg_ub_count; // count of nodes x with a certain ub of shattered sets containing x (according to the degree d of x, ub is 1+log_2(d+1))
@@ -59,14 +86,25 @@ class vcdim {
     std::vector<uint> rank; // Rank of a node according to processing ordering (the simplest ordering is degree based).
     std::vector<bool> in_nodes; // Listed in [nodes].
     std::vector<mask> node_mask; // Mask of a node according to its trace on the shattered currently explored.
+    
+    // ===========================================
+    // UB AND LB : we now use upper_bound for 
+    // {
+    //  main loop, 
+    //  graph reduction
+    // } 
+    
     uint lower_bound, upper_bound; // Bounds on VC dim
+    uint target;  // the size of a shattered set we are searching for
+    uint least_deg;  // the minimal degree of a node in a sh. set of size target
+    
     std::vector<uint> nb_visits; // count visits to a node
     uint64_t nb_shattered; // count total number of shattered sets visited
     uint64_t nb_visits_total; // count total number of node visits
 
 public:
     
-    vcdim(const graph & gr, uint known_lb=0) ;
+    vcdim(const graph & gr, uint known_lb=0, uint vcdim_target=0) ;
     uint compute_vcdim(ordering ord=ord_kcore, // see ordering enum above
                        bool kcore_ubs = false, // ub according to glob kcore ord
                        bool local_ubs = false, // use local ubs to decr ub
@@ -84,7 +122,8 @@ public:
     
     std::vector<uint> kcore_elim_ub(const std::vector<uint> & rank) ; // compute local_ub_cont bounds based on a kcore like elimination according to ordering given by [rank].
 
-    void reduce_graph(uint lb=0) ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^lb) plus a minimal set of nodes preserving traces on high deg. nodes.
+    void reduce_graph() ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^lb) plus a minimal set of nodes preserving traces on high deg. nodes.
+    // We don't need a parameter : do it from the attribute 'target'
 
     const graph & get_graph() const { return g; }
 
@@ -148,5 +187,7 @@ void progress(uint xi, size_t sz, uint incr) ; // printerr progress [i/sz]
 void vcdim_unit() ;
 
 uint vcdim_lower_bound(const graph& g, const bool exact_vcdim = false) ;
+
+uint vcdim_ub_on_high_degrees(const graph g);
 
 

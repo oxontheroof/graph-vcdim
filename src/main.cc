@@ -451,22 +451,26 @@ int main (int argc, char **argv) {
             uint degen = g.degeneracy();            
             std::cerr <<"Degeneracy: "<< degen <<"\n";
             std::cout << degen <<"\n";
-        } else if (com == "degeneracy-reduced-graph") {
-            std::ifstream ifs(args[i++]);
-            check_open(ifs);
-            graph g(ifs);
-            ifs.close();
-            // Degeneracy
-            uint degen = g.degeneracy();            
-            std::cerr <<"Degeneracy: "<< degen <<"\n";
-            // VC-dimension
-            vcdim vcg(g);
-            uint vcd = vcg.compute_vcdim();
-            // Reduced graph
-            uint plus_one = opt_uint_arg(0);
-            vcg.reduce_graph(vcd + plus_one);
-            degen = vcg.get_graph().degeneracy();
-            std::cout << degen <<"\n";
+        
+        // } else if (com == "degeneracy-reduced-graph") {
+        //     std::ifstream ifs(args[i++]);
+        //     check_open(ifs);
+        //     graph g(ifs);
+        //     ifs.close();
+        //     // Degeneracy
+        //     uint degen = g.degeneracy();            
+        //     std::cerr <<"Degeneracy: "<< degen <<"\n";
+        //     // VC-dimension
+        //     vcdim vcg(g);
+        //     uint vcd = vcg.compute_vcdim();
+        //     // Reduced graph
+        //     uint plus_one = opt_uint_arg(0);
+        //     vcg.reduce_graph(vcd + plus_one);
+            
+            
+        //     degen = vcg.get_graph().degeneracy();
+        //     std::cout << degen <<"\n";
+
         } else if (com == "sortgraph") {
             std::ifstream ifs(args[i++]);
             check_open(ifs);

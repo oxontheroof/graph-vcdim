@@ -13,7 +13,7 @@
 #include "distrib.hh"
 
 
-vcdim::vcdim(const graph & gr, uint known_lb)
+vcdim::vcdim(const graph & gr, uint known_lb, uint vcdim_target)
         : g(gr),
           mapping_to_orig(gr.nb_nodes(), node(-1)),
           part(gr.nb_nodes()),
@@ -30,17 +30,54 @@ vcdim::vcdim(const graph & gr, uint known_lb)
           rank(gr.nb_nodes(), gr.nb_nodes()),
           in_nodes(gr.nb_nodes(), false),
           node_mask(gr.nb_nodes(), 0),
+
           lower_bound(known_lb),
-          upper_bound(log_2(g.nb_nodes())),
+          upper_bound(vcdim_ub_on_high_degrees(gr)),
+          target(vcdim_target),  // THIS ATTRIBUTE IS NEW
+          
           nb_visits(g.nb_nodes(), 0),
           nb_shattered(0),
           nb_visits_total(0)
 {
+
+    ////////  CAREFUL : we do not want so much the ub to be to high, SEE init_ub()
+
     for (node u : g.nodes()) { mapping_to_orig[u] = u; } // identity
     shat_set.reserve(8*sizeof(mask));
     local_ub_inter.add_set(g.nb_nodes() - 1);
     nodes.reserve(g.nb_nodes());
     init_ub();
+
+    // not really what we want at the end --> just do this in a target graph
+    if (target == 0) {target = lower_bound;}  // must be precised at some point
+    least_deg = (1 << (target - 1)) - 1;
+}
+
+// we compute the following upper bound : g must have t vertices with degree >= 2**(t - 1) - 1
+uint vcdim_ub_on_high_degrees(const graph g) {
+    std::vector<uint> deg(g.nb_nodes());
+    uint max_deg = 0;
+    for (node u : g.nodes()) {
+        uint d = g.degree(u);
+        if (d > max_deg) { max_deg = d; }
+        deg[u] = d;
+    }
+
+    std::sort(deg.begin(), deg.end());
+
+    if (g.nb_nodes() <= 2) {
+        return 1;
+    }
+
+    uint s = 1;  // size of a shattered set
+    uint min_deg_s = 0;  // min value for the s highest degrees = 2**s - 1
+
+    while (min_deg_s <= deg[g.nb_nodes() - s]) {
+        min_deg_s = 2 * min_deg_s + 1;
+        ++s;
+    }
+
+    return s - 1;  // we checked that s was not possible at this point
 }
 
 void vcdim::init_ub() {
@@ -405,7 +442,9 @@ uint vcdim::compute_vcdim(ordering ord,
         assert(rank[x] == xi);
         progress(xi, nodes.size(),1);
 
-        // pourrait être fait avant, pour plus de clarté  ??
+        // ============================================
+        // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont
+
         local_ub_cont[x] = std::min(local_ub_cont[x],
                                     std::max(lower_bound, kcore_ub_cont[x]));
         
@@ -1068,16 +1107,48 @@ std::vector<uint> vcdim::kcore_elim_ub(const std::vector<uint> & rank) {
 }
 
 
-void vcdim::reduce_graph(uint lb) {
-    if (lb == 0) { lb = lower_bound + 1; }
+
+
+
+/* NOTE : 
+
+    we will have to reconstruct the graph at each search (because reduction destroys the graph) ...
+
+    OR better : perform the search on a target graph (has attributes g, h, target), but reduce must only write to this graph
+    first ensure it is correct with reduce on the graph, then make another graph
+
+
+
+*/
+
+
+
+
+
+
+void vcdim::reduce_graph() {  ////////////:: TODO change name
     
-    // !!!!!!!  x_ball n'est pas du tout une ball, juste H (pour l'instant)
-    x_ball.clear();  
+    
+    // x_ball = juste H (pour l'instant) (?)
+    x_ball.clear();
+
+    // =============================================
+    // We go for a simpler criteria : degree of node
+
     for (node u : g.nodes()) {
-        if (local_ub_cont[u] >= lb) {
+        // if (local_ub_cont[u] >= lb) {
+        if (g.degree(u) >= least_deg) {
             x_ball.push_back(u);
         }
     }
+
+
+    // en fait, est-ce que local_ub_cont n'est pas déjà basé uniquement sur le degré ?
+
+
+
+    // ========================================
+    // This builds the partition we want
 
     // keep also neighbors with specific traces:
     part.init();
@@ -1086,31 +1157,39 @@ void vcdim::reduce_graph(uint lb) {
               <<" nodes, for "<< x_ball.size() <<" high deg nodes\n";
 
 
+
     for (uint i = 0; i < part.nb_elts() ; ) {
         // keep a representant of the part with min degree
-        node u = part[i];  // le premier de la part
-        uint deg_u = x_ball.size(); // some upper bound
+        node u = part[i];  // first node in the part
+
+
+        // is the thing on the degree really useful ???? (same part => same deg on H)
+
+        uint deg_u = x_ball.size(); // some upper bound on the degree on H
         auto [ left, right ] = part.part_bounds(u);
         // la partition est stockée sur un vector, les parties sont des intervalles
-        // on compresse chaque intervalle à une lg 1 à chaque passage : d'où la boucle en nb_elts() ...
-
         for (uint j=left; j < right; ++j) { // scan part
             node v = part[j];
-            if (local_ub_cont[v] >= lb) {
+            if (g.degree(v) >= least_deg) {
+            // if (local_ub_cont[v] >= lb) {
                 u = v; // ok already in x_ball
                 break;
             }
             uint deg_v = 0;
             for (node w : g.neighbors(v)) {
-                if (local_ub_cont[w] >= lb) {
+                if (g.degree(w) >= least_deg) {
+                // if (local_ub_cont[w] >= lb) {
                     ++deg_v;
                 }
             }
             if (deg_v < deg_u) { u = v; deg_u = deg_v; }  // et pas deg_u = deg_v ? --> RAJOUT
         }
 
+        // déjà : on n'a pas enlevé les gens dans  
+
         // u est le représentant choisi (degré minimal dans H)
-        if (local_ub_cont[u] < lb) {// not in x_ball
+        if (g.degree(u) < least_deg) {
+        // if (local_ub_cont[u] < lb) {// not in x_ball
             x_ball.push_back(u); // need to add a representant
         }
         i = right; // first index in next part
