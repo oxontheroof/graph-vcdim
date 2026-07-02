@@ -502,10 +502,8 @@ uint vcdim::compute_shattered_with
     uint loc_ub_max = 0;
     bool continue_growing = true;
 
-    // uint nb_below_min_size_part = 1 << size;
 
     uint min_size_part = 1 << (lower_bound - size); // minimum size of parts to allow to grow to a shattered set of size lower_bound+1 or more
-    uint min_size_part_to_grow = lower_bound > size ? 1 << (lower_bound - size - 1) : 1;  // same to allow to grow after (for continue_growing)
     
     for (node u : g.neighbors(x)) {
         mask y_u = node_mask[u]; // trace of u on parent shat set (without x)
@@ -515,9 +513,6 @@ uint vcdim::compute_shattered_with
         if (--table[y_u] < min_size_part) {
             return lower_bound; // cannot grow > lower_bound
         } 
-        // else if (table[y_u] <= min_size_part_to_grow) {  // replaced 1 by min_size_part_to_grow
-        //     continue_growing = false; // cannot split into two classes
-        // }
 
         y_u ^= mask_x;  // trace with x --> y_u + mask_x
         
@@ -529,6 +524,7 @@ uint vcdim::compute_shattered_with
     }
     loc_ub = std::min(loc_ub, loc_ub_max);
     
+    uint min_size_part_to_grow = lower_bound > size ? 1 << (lower_bound - size - 1) : 1;  // to allow to grow after (for continue_growing)
     
     for (mask y = mask_x; y < (mask_x << 1); ++y) {
         if (table[y] < min_size_part) {
