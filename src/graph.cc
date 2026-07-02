@@ -1,4 +1,5 @@
 #include <cassert>
+#include <iterator>
 #include<vector>
 #include <algorithm>
 #include<sstream>
@@ -7,6 +8,7 @@
 
 #include "graph.hh"
 #include "distrib.hh"
+#include "integers.hh"
 #include "partition.hh"
 
 graph::graph(std::istream& is) : set_system() {
@@ -484,6 +486,36 @@ std::vector<uint> graph::kcore_ranking (const std::vector<uint> &prerank) const 
     return rank;
 
 }
+
+
+// we compute the following upper bound : g must have t vertices with degree >= 2**(t - 1) - 1
+uint vcdim_ub_on_high_degrees(const graph g) {
+    std::vector<uint> deg(g.nb_nodes());
+    uint max_deg = 0;
+    for (node u : g.nodes()) {
+        uint d = g.degree(u);
+        if (d > max_deg) { max_deg = d; }
+        deg[u] = d;
+    }
+
+    std::sort(deg.begin(), deg.end());
+
+    if (g.nb_nodes() <= 2) {
+        return 1;
+    }
+
+    uint s = 1;  // size of a shattered set
+    uint min_deg_s = 0;  // min value for the s highest degrees = 2**s - 1
+
+    while (min_deg_s <= deg[g.nb_nodes() - s]) {
+        min_deg_s = 2 * min_deg_s + 1;
+        ++s;
+    }
+
+    return s - 1;  // we checked that s was not possible at this point
+}
+
+
 
 
 void graph::unit() {

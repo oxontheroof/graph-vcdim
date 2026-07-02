@@ -23,7 +23,9 @@ struct shat_set_table {
 enum ordering { ord_kcore = 1, ord_degree = 2, ord_locub = 3, ord_random = 4, ord_degree_dec = 5 }; // order high deg nodes according to a kcore elimination, non-decr degree, non-decr local ub
 
 class vcdim {
-    
+    // WE MODIFY THE CLASS FOR REVERSE_DFS : typically lb -> ub, and other things are left unchanged
+
+
     graph g;
     std::vector<node> mapping_to_orig; // Maps a node in the current graph to a node in the original graph.
     partition part; // User partition refinement for finding local bounds.
