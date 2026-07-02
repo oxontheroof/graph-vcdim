@@ -494,7 +494,10 @@ uint vcdim::compute_shattered_with
     ++nb_visits_total;
     loc_ub = std::min(loc_ub, local_ub_cont[x]);
     if (loc_ub <= lower_bound) return lower_bound;
+
+    // 2 cents : see if such tests may be removed (rather assert ?)
     if (g.degree(x) + 1 < sh_par.table.size()) return lower_bound; // not shattered : not enough traces to fill the second half of the table
+    
     shat_set_table sh(sh_par);
     std::vector<uint> & table = sh.table;
     assert(size + 1 < 8*sizeof(mask)); // mask overflow, vcdim is too high
