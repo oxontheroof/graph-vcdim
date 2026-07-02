@@ -504,27 +504,24 @@ uint vcdim::compute_shattered_with
 
     // uint nb_below_min_size_part = 1 << size;
 
-    // !! on peut simplifier ici : size est la taille avant
     uint min_size_part = 1 << (lower_bound - size); // minimum size of parts to allow to grow to a shattered set of size lower_bound+1 or more
+    uint min_size_part_to_grow = lower_bound > size ? 1 << (lower_bound - size - 1) : 1;  // same to allow to grow after (for continue_growing)
+    
     for (node u : g.neighbors(x)) {
         mask y_u = node_mask[u]; // trace of u on parent shat set (without x)
         assert(table[y_u] > 0);
         
-        // --table[y_u]; // was counted before adding x
-        
+        // yu was counted before adding x, so :
         if (--table[y_u] < min_size_part) {
             return lower_bound; // cannot grow > lower_bound
-        } else if (table[y_u] <= 1) {
-            continue_growing = false; // cannot split into two classes
-        }
+        } 
+        // else if (table[y_u] <= min_size_part_to_grow) {  // replaced 1 by min_size_part_to_grow
+        //     continue_growing = false; // cannot split into two classes
+        // }
 
-        y_u ^= mask_x;      // trace with x
+        y_u ^= mask_x;  // trace with x --> y_u + mask_x
         
         ++table[y_u];
-        // if (++table[y_u] == min_size_part) {  // one more neighbor with trace y_u
-        //     //  --> we only note the moment when it passes to >= min_size_part, i.e when there is ==
-        //     --nb_below_min_size_part;
-        // }
         
         if (y_u == (mask_x << 1) - 1) { // u is neighbor of all shat_set
             loc_ub_max = std::max(loc_ub_max, local_ub[u]);
@@ -532,19 +529,16 @@ uint vcdim::compute_shattered_with
     }
     loc_ub = std::min(loc_ub, loc_ub_max);
     
-    // with nb_below..., we can shorten this 
     
     for (mask y = mask_x; y < (mask_x << 1); ++y) {
         if (table[y] < min_size_part) {
             return lower_bound; // cannot grow > lower_bound
-        } else if (table[y] <= 1) {
+        } else if (table[y] <= min_size_part_to_grow) {  // replaced 1 by min_size_part_to_grow
             continue_growing = false; // cannot split into two classes
         }
     }
     
-    // ... into this :
-    // if (nb_below_min_size_part > 0) {return lower_bound;}
-    
+
     shat_set.push_back(x);
     ++size;
     ++nb_shattered;
