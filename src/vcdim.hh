@@ -43,7 +43,7 @@ class target_graph {
 
 
 class vcdim {
-    // WE MODIFY THE CLASS FOR REVERSE_DFS : we add a new attribute 'target'
+    // FOR REVERSE_DFS : 
 
     graph g;
     std::vector<node> mapping_to_orig; // Maps a node in the current graph to a node in the original graph.
