@@ -723,7 +723,9 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     // change to bool, for 'if reducted', when it will be for target graph
     // also : make all possible reductions here (H, then G, [then ???])
 
-    uint lb = lower_bound;  // just keep this 
+
+    uint lb = lower_bound + 1;  // keep this for the moment
+    // we assume we ~already have for lower_bound, so lb <- ... + 1 
     
     // x_ball = juste H (pour l'instant) (?)
     x_ball.clear();
@@ -739,62 +741,42 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     }
 
 
-    // ========================================
-    // This builds the partition we want
-    // keep also neighbors with specific traces:
+    // This builds the partition of neighbors with specific traces:
     part.init();
     for (node u : x_ball) { part.split_left(g.neighbors(u)); }
     std::cerr << part.nb_parts() <<" parts vs "<< g.nb_nodes()
               <<" nodes, for "<< x_ball.size() <<" high deg nodes\n";
 
-    // ===================================================================
-    // ISSUE HERE : x_ball is too big compared to the previous time : why ?
 
-
-
-    std::vector<node> red_g;
+    // stores the nodes we'll keep after the reduction
+    std::vector<node> reducted_graph_nodes;
+    reducted_graph_nodes.reserve(g.nb_nodes()); 
         
 
     for (uint i = 0; i < part.nb_elts() ; ) {
-        // keep a representant of the part with min degree
-        node u = part[i];  // first node in the part
-
-
-        auto [ left, right ] = part.part_bounds(u);
-        
-
-        /// STOPSTOPSTOP
-
-        // u est le représentant choisi (degré minimal dans H --> non du coup)
-        // if (g.degree(u) < least_deg) {
-        // // if (local_ub_cont[u] < lb) {// not in x_ball
-        //     x_ball.push_back(u); // need to add a representant
-        // }
-
-        red_g.push_back(u);
-
+        // keep a representant of the part
+        node u = part[i];  // first node in the part, for example
+        auto [ _, right ] = part.part_bounds(u);
+        reducted_graph_nodes.push_back(u);
         i = right; // first index in next part
     }
     
-    // ============  DONC CECI peut être amélioré ... :
-    // on a augmenté la taille de x_ball = H + représentants
-    // std::cerr <<"subset size: "<< x_ball.size() <<"\n";
-    std::cerr <<"subset size (RED_G !!!!) : "<< red_g.size() <<"\n";
+    std::cerr <<"subset size (not all H) : "<< reducted_graph_nodes.size() <<"\n";
 
-    assert(red_g.size() == part.nb_parts());
+    assert(reducted_graph_nodes.size() == part.nb_parts());
 
 
     // std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
     // std::vector<node> mapping(g.nb_nodes(), node(-1));
-    std::sort(red_g.begin(), red_g.end()); // to allow update of mapping_to_orig bellow
+    std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig bellow
     std::vector<node> mapping(g.nb_nodes(), node(-1));
     
     // ==================================================
     // potentielle erreur à cause du mapping; les éléments de x_ball étaient placés où ?
     // on se réduit juste à ça; est-ce que mapping est correct ???????
-    g = g.induced_subgraph(red_g, mapping);
+    g = g.induced_subgraph(reducted_graph_nodes, mapping);
 
-    for (uint i=0; i < red_g.size(); ++i) {
+    for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
         assert(i <= mapping[i]
                && (i == 0 || mapping[i-1] <= mapping[i]));
         mapping_to_orig[i] = mapping_to_orig[mapping[i]];
