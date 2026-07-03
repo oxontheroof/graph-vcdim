@@ -46,7 +46,7 @@ vcdim::vcdim(const graph & gr, uint known_lb, uint vcdim_target)
     shat_set.reserve(8*sizeof(mask));
     local_ub_inter.add_set(g.nb_nodes() - 1);
     nodes.reserve(g.nb_nodes());
-    init_ub();
+    init_ub_cont();
 
     // not really what we want at the end --> just do this in a target graph
     if (target == 0) {target = lower_bound;}  // must be precised at some point
@@ -80,13 +80,15 @@ uint vcdim_ub_on_high_degrees(const graph g) {
     return s - 1;  // we checked that s was not possible at this point
 }
 
-void vcdim::init_ub() {
+void vcdim::init_ub_cont() {
+    // no need to modify upper_bound; just local_ub_cont
 
-    upper_bound = 0;
+
+    // upper_bound = 0;
     for (node u : g.nodes()) {
         // upper bound on any shattered set containing u:
         local_ub_cont[u]  = 1 + log_2(g.degree(u) + 1); //used in local_bounds()
-        upper_bound = std::max(upper_bound, local_ub_cont[u]);
+        // upper_bound = std::max(upper_bound, local_ub_cont[u]);
     }
     std::cerr <<"lb="<< lower_bound <<" ub="<< upper_bound <<"\n";
 
@@ -274,7 +276,7 @@ uint vcdim::compute_vcdim(ordering ord,
 
     // ------- Get local_ub_cont, upper_bound and pretty good lower_bound ---
     
-    init_ub();
+    init_ub_cont();
     greedy_vcdim_lb(maxvisits);
     
     
@@ -621,7 +623,7 @@ uint64_t vcdim::compute_nb_shattered(uint lb) {
 
     // Compute degrees and associated local upper bounds.
     
-    init_ub();
+    init_ub_cont();
     
     // --------- Only high deg nodes can be part of a large shattered set ---
 
@@ -1143,15 +1145,12 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
             x_ball.push_back(u);
         }
     }
-
-
     // en fait, est-ce que local_ub_cont n'est pas déjà basé uniquement sur le degré ?
 
 
 
     // ========================================
     // This builds the partition we want
-
     // keep also neighbors with specific traces:
     part.init();
     for (node u : x_ball) { part.split_left(g.neighbors(u)); }
@@ -1160,6 +1159,9 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
 
 
 
+    std::vector<node> red_g;
+        
+
     for (uint i = 0; i < part.nb_elts() ; ) {
         // keep a representant of the part with min degree
         node u = part[i];  // first node in the part
@@ -1167,57 +1169,47 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
 
         auto [ left, right ] = part.part_bounds(u);
         
-        // uint deg_u = x_ball.size(); // some upper bound on the degree on H
-        // // la partition est stockée sur un vector, les parties sont des intervalles
-        // for (uint j=left; j < right; ++j) { // scan part
-        //     node v = part[j];
-        //     if (g.degree(v) >= least_deg) {
-        //     // if (local_ub_cont[v] >= lb) {
-        //         u = v; // ok already in x_ball
-        //         break;
-        //     }
-        //     uint deg_v = 0;
-        //     for (node w : g.neighbors(v)) {
-        //         if (g.degree(w) >= least_deg) {
-        //         // if (local_ub_cont[w] >= lb) {
-        //             ++deg_v;
-        //         }
-        //     }
-        //     if (deg_v < deg_u) { u = v; deg_u = deg_v; }  // et pas deg_u = deg_v ? --> RAJOUT
-        // }
 
         /// STOPSTOPSTOP
-        // déjà : on n'a pas enlevé les gens dans H, et le critère du degré n'est pas utile
 
-        // u est le représentant choisi (degré minimal dans H)
-        if (g.degree(u) < least_deg) {
-        // if (local_ub_cont[u] < lb) {// not in x_ball
-            x_ball.push_back(u); // need to add a representant
-        }
+        // u est le représentant choisi (degré minimal dans H --> non du coup)
+        // if (g.degree(u) < least_deg) {
+        // // if (local_ub_cont[u] < lb) {// not in x_ball
+        //     x_ball.push_back(u); // need to add a representant
+        // }
+
+        red_g.push_back(u);
+
         i = right; // first index in next part
     }
+    
     // ============  DONC CECI peut être amélioré ... :
     // on a augmenté la taille de x_ball = H + représentants
-    std::cerr <<"subset size: "<< x_ball.size() <<"\n";
+    // std::cerr <<"subset size: "<< x_ball.size() <<"\n";
+    std::cerr <<"subset size (RED_G !!!!) : "<< red_g.size() <<"\n";
 
 
-    std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
+    // std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
+    // std::vector<node> mapping(g.nb_nodes(), node(-1));
+    std::sort(red_g.begin(), red_g.end()); // to allow update of mapping_to_orig bellow
     std::vector<node> mapping(g.nb_nodes(), node(-1));
     
     // on se réduit juste à ça, donc
-    g = g.induced_subgraph(x_ball, mapping);
+    g = g.induced_subgraph(red_g, mapping);
 
-    for (uint i=0; i < x_ball.size(); ++i) {
+    for (uint i=0; i < red_g.size(); ++i) {
         assert(i <= mapping[i]
                && (i == 0 || mapping[i-1] <= mapping[i]));
         mapping_to_orig[i] = mapping_to_orig[mapping[i]];
     }
 
     // il y a encore des jumeaux, car on a laissé TOUS les éléments de H ...
-    std::vector<node> twins = g.twin_classes();
-    std::cerr << twins.size() <<" twin classes\n";
+    // std::vector<node> twins = g.twin_classes();
+    // std::cerr << twins.size() <<" twin classes\n";
 
-    init_ub();
+
+    // ----------------  PRQ ça ?
+    init_ub_cont();
     //greedy_vcdim_lb();
 }
 

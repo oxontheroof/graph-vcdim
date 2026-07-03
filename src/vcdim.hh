@@ -137,8 +137,8 @@ public:
 
 private:
 
-    // Init local bounds as well as globals.
-    void init_ub() ; // quick upper bounds
+    // Init local bounds (NOT global)
+    void init_ub_cont() ; // quick upper bounds
 
     // Dfs traversal of shattered sets containing node *x_ball_it in x_ball which is supposed to contain a list of candidate nodes.
     uint compute_shattered_with
