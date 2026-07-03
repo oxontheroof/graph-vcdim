@@ -159,30 +159,6 @@ int main (int argc, char **argv) {
                                            sparse, ball2, maxvisits)
                       << std::endl;
         } else if (com == "vcdim-overhead") {
-            // As we want to measure the efficiency gained after pre-processing ...
-            ordering ord = ordering(opt_uint_arg(1));
-            bool kcore_ubs = bool(opt_uint_arg(1));
-            bool local_ubs = bool(opt_uint_arg(0));
-            bool reduce = bool(opt_uint_arg(1));
-            bool sparse = bool(opt_uint_arg(0));
-            bool ball2 = bool(opt_uint_arg(1));
-            uint maxvisits = uint(64);
-            std::ifstream ifs(args[i++]);
-            check_open(ifs);
-            graph g(ifs);
-            ifs.close();
-            bool simple = g.is_simple();
-            std::cerr <<"is simple: "<< simple <<"\n";
-            if ( ! simple) {
-                g = g.simple();
-                assert(g.is_symmetric() && g.is_simple());
-                g.stats();
-            }
-            vcdim vcg(g);
-            std::cout << vcg.compute_vcdim(ord, kcore_ubs, local_ubs, reduce,
-                                           sparse, ball2, maxvisits, true)
-                      << std::endl;
-        } else if (com == "vcdim-overhead-opt") {
             ordering ord = ordering(std::stoi(args[i++]));
             bool kcore_ubs = bool(std::stoi(args[i++]));
             bool local_ubs = bool(std::stoi(args[i++]));
