@@ -82,15 +82,13 @@ uint vcdim_ub_on_high_degrees(const graph g) {
 
 void vcdim::init_ub_cont() {
     // no need to modify upper_bound; just local_ub_cont
-
-
     // upper_bound = 0;
     for (node u : g.nodes()) {
         // upper bound on any shattered set containing u:
         local_ub_cont[u]  = 1 + log_2(g.degree(u) + 1); //used in local_bounds()
         // upper_bound = std::max(upper_bound, local_ub_cont[u]);
     }
-    std::cerr <<"lb="<< lower_bound <<" ub="<< upper_bound <<"\n";
+    std::cerr <<"FROM init_ub_cont :  lb="<< lower_bound <<" ub="<< upper_bound <<"\n";
 
     std::cerr <<"  local_ub_cont: ";
     distrib(g.nb_nodes(),
@@ -295,11 +293,6 @@ uint vcdim::compute_vcdim(ordering ord,
     
     // ------------ rank high deg nodes according to ordering ---------------
     
-    /*
-    for (uint i = 0, j = nodes.size() - 1 - i; i != 9; i+=3, j-=1) {
-        std::swap(nodes[i], nodes[j]);
-    }
-    */
     
     for (uint i = 0; i < nodes.size(); ++i) { rank[nodes[i]] = i;}
 
@@ -369,13 +362,19 @@ uint vcdim::compute_vcdim(ordering ord,
     double deg_sum = 0.;
     uint root_nb = 0;
     
-     for (uint xi = 0; xi < nodes.size(); ++xi) { 
+
+    // ========================================
+    // !!! WE JUST LOOK at 'nodes' for our loop ... but why not at ball restriction ?
+    // --> in fact even better with local_ub_cont[y] !
+
+    for (uint xi = 0; xi < nodes.size(); ++xi) { 
         node x = nodes[xi]; // Search shattered sets S containing x and nodes after x:
         assert(rank[x] == xi);
         progress(xi, nodes.size(),1);
 
         // ============================================
-        // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont
+        // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont (OK)
+        // pourquoi est-ce qu'on ne le fait pas en dehors ?
 
         local_ub_cont[x] = std::min(local_ub_cont[x],
                                     std::max(lower_bound, kcore_ub_cont[x]));
@@ -388,6 +387,10 @@ uint vcdim::compute_vcdim(ordering ord,
                 // Compute B(x,2) \cap { remaining high deg nodes }:
                 x_ball.clear();
                 for (node v : g.neighbors(x)) {
+
+                    // =============================================
+                    // HERE : we could put a stronger condition (degen(v) + 1 < target)
+
                     if (g.degree(v) + 1 <= lower_bound) continue; // if a shat. set of size > lower_bound contains x and y, some node v must be neighbor of all shat. set and thus has deg+1 > lower_bound
                     deg_sum += 1.;
                     for (node y : g.neighbors(v)) {
@@ -720,7 +723,6 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     // change to bool, for 'if reducted', when it will be for target graph
     // also : make all possible reductions here (H, then G, [then ???])
 
-    // init_ub_cont();  // just to see
     uint lb = lower_bound;  // just keep this 
     
     // x_ball = juste H (pour l'instant) (?)
@@ -744,6 +746,9 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     for (node u : x_ball) { part.split_left(g.neighbors(u)); }
     std::cerr << part.nb_parts() <<" parts vs "<< g.nb_nodes()
               <<" nodes, for "<< x_ball.size() <<" high deg nodes\n";
+
+    // ===================================================================
+    // ISSUE HERE : x_ball is too big compared to the previous time : why ?
 
 
 
@@ -776,13 +781,17 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     // std::cerr <<"subset size: "<< x_ball.size() <<"\n";
     std::cerr <<"subset size (RED_G !!!!) : "<< red_g.size() <<"\n";
 
+    assert(red_g.size() == part.nb_parts());
+
 
     // std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
     // std::vector<node> mapping(g.nb_nodes(), node(-1));
     std::sort(red_g.begin(), red_g.end()); // to allow update of mapping_to_orig bellow
     std::vector<node> mapping(g.nb_nodes(), node(-1));
     
-    // on se réduit juste à ça, donc
+    // ==================================================
+    // potentielle erreur à cause du mapping; les éléments de x_ball étaient placés où ?
+    // on se réduit juste à ça; est-ce que mapping est correct ???????
     g = g.induced_subgraph(red_g, mapping);
 
     for (uint i=0; i < red_g.size(); ++i) {
@@ -801,8 +810,16 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     //greedy_vcdim_lb();
 }
 
+
+
 void progress(uint xi, size_t sz, uint incr) { // printerr progress [i/sz]
-    for (uint p : { 1, 2, 5, 10, 25, 50, 75, 90, 95, 98, 99 }) {
+
+    std::vector<uint> milestones = { 1, 2, 5 };
+    for (uint s = 10; s < 100; s+=5) {milestones.push_back(s);} 
+    milestones.push_back(98);
+    milestones.push_back(99);
+    
+    for (uint p : milestones) {
         if (xi <= p * sz / 100 && xi + incr > p * sz / 100) {
             std::cerr <<" - "<< p <<"%\n";
         }
