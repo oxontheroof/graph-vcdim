@@ -19,6 +19,9 @@ clean:
 	rm -fr _build
 
 
+mod-decomp: 
+	cmake -S . -B ./build -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
+
 
 example: build
 	_build/main vcdim unit_data/BIOGRID-SYSTEM-Dosage_Rescue-3.4.145.bcc.edgelist

@@ -30,7 +30,7 @@ message(STATUS "  Flags Debug: ${CMAKE_CXX_FLAGS_DEBUG}")
 message(STATUS "  Flags RelWithDebInfo: ${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 message(STATUS "  Flags Release: ${CMAKE_CXX_FLAGS_RELEASE}")
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -std=c++17 -Wall")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -std=c++17 -Wall -Wno-deprecated-copy")
 # set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${EXTRA_EXE_LINKER_FLAGS} -pthread")
 
 message(STATUS "  CXX Flags: ${CMAKE_CXX_FLAGS}")
@@ -46,7 +46,24 @@ add_library(common OBJECT
          src/vcdim.cc
 )
 
+add_library(mod_decomp OBJECT
+        # src/modular-decomposition/modular/compute/assembly.cpp
+        # src/modular-decomposition/modular/compute/MDComputeNode.cpp
+        # src/modular-decomposition/modular/compute/MDSolver.cpp
+        # src/modular-decomposition/modular/compute/misc.cpp
+        # src/modular-decomposition/modular/compute/pivot.cpp
+        # src/modular-decomposition/modular/compute/promotion.cpp
+        # src/modular-decomposition/modular/compute/refinement.cpp
+        src/md/MDTree.cpp
+)
+# src/modular-decomposition/ds/*.cpp ???
+
 # target_link_libraries (CH LINK_PUBLIC common)
+
+# to add include directories (??)
+# include_directories(
+#   modular-decomposition
+# )
 
 add_executable(main
         src/main.cc

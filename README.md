@@ -77,3 +77,9 @@ make -j 16 -f experiments.mk world
 
 The above computation takes roughly two days on a 16 cores machine (use the `-j` option according to the number of cores on your computer).
 
+
+## Thanks
+
+We use code stubs provided by [mogproject/modular-decomposition](https://github.com/mogproject/modular-decomposition)
+
+

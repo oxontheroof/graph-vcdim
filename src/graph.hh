@@ -8,6 +8,7 @@
 #include <iostream>
 
 #include "set_system.hh"
+#include "md/Graph.hpp"
 
 using node = elt;
 
@@ -69,6 +70,9 @@ public:
     std::vector<uint> kcore_ranking(bool verbose = false) const ; // ranks nodes according to their kcore number (smaller k gets smaller rank).
     std::vector<uint> kcore_ranking (const std::vector<uint> &prerank) const ; // same but preserves prerank ordering (nodes with same prerank get reranked among them).
     
+    ds::graph::Graph mdgraph_convert();  // convert to mdgraph
+    graph(ds::graph::Graph);  // create from mdgraph
+
 private:
     std::vector<node>::iterator
     dfs_ordering(std::vector<node>::iterator it, node u,

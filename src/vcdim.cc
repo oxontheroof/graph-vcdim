@@ -3,12 +3,13 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
-#include <iterator>
+// #include <iterator>
 #include <utility>
 #include <algorithm>
 // #include <queue>
 #include <limits>  // added to fix 'numeric_limits is not a member of std'
 
+#include "graph.hh"
 #include "integers.hh"
 #include "vcdim.hh"
 #include "distrib.hh"
