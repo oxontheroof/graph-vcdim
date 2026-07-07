@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <iterator>
 #include <utility>
 #include <algorithm>
 // #include <queue>
@@ -679,7 +680,6 @@ bool vcdim::update_lower_bound(uint lb) {
     return false;
 }
 
-
 uint vcdim::update_upper_bound() {
     uint nb = 0, loc_ub_max = 0;
     for (node u : g.nodes()) {
@@ -717,6 +717,10 @@ uint vcdim::update_upper_bound() {
 */
 
 
+bool check_target(uint target, uint H_size, uint G_size) {
+    return (H_size >= target && (1 << target) >= G_size);
+}
+
 
 
 void vcdim::reduce_graph() {  ////////////:: TODO change name
@@ -724,65 +728,90 @@ void vcdim::reduce_graph() {  ////////////:: TODO change name
     // also : make all possible reductions here (H, then G, [then ???])
 
 
-    uint lb = lower_bound + 1;  // keep this for the moment
-    // we assume we ~already have for lower_bound, so lb <- ... + 1 
+    // first goal : apply reductions in chain
+
+    uint target = lower_bound + 1;  // keep this for the moment :
+    // we assume we ~already have for lower_bound, so target <- ... + 1 
     
-    // x_ball = juste H (pour l'instant) (?)
-    x_ball.clear();
-
-    // =============================================
-    // We go for a simpler criteria : degree of node --> already the case of local_ub_cont ?
-
-    for (node u : g.nodes()) {
-        if (local_ub_cont[u] >= lb) {
-        // if (g.degree(u) >= least_deg) {
-            x_ball.push_back(u);
-        }
-    }
-
-
-    // This builds the partition of neighbors with specific traces:
-    part.init();
-    for (node u : x_ball) { part.split_left(g.neighbors(u)); }
-    std::cerr << part.nb_parts() <<" parts vs "<< g.nb_nodes()
-              <<" nodes, for "<< x_ball.size() <<" high deg nodes\n";
-
+    // just initialization
+    uint H_size = g.nb_nodes();
+    uint G_size = g.nb_nodes();
+    uint state_size = H_size + G_size;
+    uint max_nb_reductions = 100;
 
     // stores the nodes we'll keep after the reduction
     std::vector<node> reducted_graph_nodes;
     reducted_graph_nodes.reserve(g.nb_nodes()); 
+
+    std::cerr << " ======================= \n";
+    do { // We repeat the following loop while the graph is reducted
+        state_size = H_size + G_size;
+        
+        std::cerr << "Reduction loop beginning with " << state_size << " nodes in G + H \n";
+        
+        // computation of H (= x_ball)
+        // check that local_ub_cont just sees the degree
+        init_ub_cont();  // we have to do this at each iteration to make H work
+        x_ball.clear();
+        for (node u : g.nodes()) {
+            if (local_ub_cont[u] >= target) {
+            // if (g.degree(u) >= least_deg) {
+                x_ball.push_back(u);
+            }
+        }
+
+        // IN FACT : x_ball seems OK, but the reducted_nodes NOT --> picked from outside ??
+        // PB = part is not re-inited ---> we have to make use of another object at each iteration ...
+        
+        partition new_part(g.nb_nodes());        
+        new_part.init();
+        // NB : this job is already done in theory
+
+        // This builds the partition of neighbors with specific traces:        
+        for (node u : x_ball) { new_part.split_left(g.neighbors(u)); }
+        std::cerr << new_part.nb_parts() <<" parts vs "<< g.nb_nodes()
+                <<" nodes, for "<< x_ball.size() <<" high deg nodes\n" 
+                << "(but |elts in part| = " << new_part.nb_elts() << ")\n";
+
+        reducted_graph_nodes.clear();
+        for (uint i = 0; i < new_part.nb_elts() ; ) {
+            // keep one representant of the part
+            node u = new_part[i];  // first node in the part, for example
+            auto [ _, right ] = new_part.part_bounds(u);
+            reducted_graph_nodes.push_back(u);
+            i = right; // first index in next part
+        }
+            
+        std::cerr <<"subset size (not all H) : " << reducted_graph_nodes.size() <<"\n";
+        assert(reducted_graph_nodes.size() == new_part.nb_parts());
+
+        std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig bellow
+        std::vector<node> mapping(g.nb_nodes(), node(-1));
+
+        // =======================   WORKS WELL until here; seems like the nodes have too high indexes --> not compared to current g in theory..
+        std::cerr << "Max index in reducted_... (!) is " << *std::max_element(reducted_graph_nodes.begin(), reducted_graph_nodes.end()) << std::endl;
+        // std::cerr << "While for current g, we have"
+
+        g = g.induced_subgraph(reducted_graph_nodes, mapping);
+        for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
+            assert(i <= mapping[i] && (i == 0 || mapping[i-1] <= mapping[i]));
+            mapping_to_orig[i] = mapping_to_orig[mapping[i]];
+        }
+
+        H_size = x_ball.size();
+        G_size = g.nb_nodes();
+        std::cerr << "Reduction step ending with |H| = " << H_size<< ", |G| = " << G_size << " (|H + G| = " << H_size + G_size << ")\n";
         
 
-    for (uint i = 0; i < part.nb_elts() ; ) {
-        // keep a representant of the part
-        node u = part[i];  // first node in the part, for example
-        auto [ _, right ] = part.part_bounds(u);
-        reducted_graph_nodes.push_back(u);
-        i = right; // first index in next part
-    }
-    
-    std::cerr <<"subset size (not all H) : "<< reducted_graph_nodes.size() <<"\n";
+    } while (--max_nb_reductions > 0 && state_size > H_size + G_size);
+    // && check_target(target, H_size, G_size)
+    // seems not to work ...
 
-    assert(reducted_graph_nodes.size() == part.nb_parts());
+    std::cerr << " ======================= \n";
 
 
-    // std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig bellow
-    // std::vector<node> mapping(g.nb_nodes(), node(-1));
-    std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig bellow
-    std::vector<node> mapping(g.nb_nodes(), node(-1));
-    
-    // ==================================================
-    // potentielle erreur à cause du mapping; les éléments de x_ball étaient placés où ?
-    // on se réduit juste à ça; est-ce que mapping est correct ???????
-    g = g.induced_subgraph(reducted_graph_nodes, mapping);
 
-    for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
-        assert(i <= mapping[i]
-               && (i == 0 || mapping[i-1] <= mapping[i]));
-        mapping_to_orig[i] = mapping_to_orig[mapping[i]];
-    }
-
-    // il y a encore des jumeaux, car on a laissé TOUS les éléments de H ...
+    // plus de jumeaux cette fois
     // std::vector<node> twins = g.twin_classes();
     // std::cerr << twins.size() <<" twin classes\n";
 
