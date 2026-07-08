@@ -43,8 +43,6 @@ class target_graph {
 
 
 class vcdim {
-    // FOR REVERSE_DFS : 
-
     graph g;
     std::vector<node> mapping_to_orig; // Maps a node in the current graph to a node in the original graph.
     partition part; // User partition refinement for finding local bounds.
@@ -95,8 +93,9 @@ class vcdim {
     // } 
     
     uint lower_bound, upper_bound; // Bounds on VC dim
-    uint target;  // the size of a shattered set we are searching for
-    uint least_deg;  // the minimal degree of a node in a sh. set of size target
+    // uint target;  // the size of a shattered set we are searching for
+    // uint least_deg;  // the minimal degree of a node in a sh. set of size target
+    
     
     std::vector<uint> nb_visits; // count visits to a node
     uint64_t nb_shattered; // count total number of shattered sets visited
@@ -112,17 +111,31 @@ public:
                        bool sparse = false, // sparse pass first
                        bool ball2 = true, // restrict search to B(x_1,2)
                        uint maxvisits = 64, // param for greedy_vcdim_lb()
-                       bool just_overhead = false, // stop before main loop
-                       bool reverse_dfs = false // reverse the order of dfs, see idea before 
+                       bool just_overhead = false // stop before main loop
                         ) ;
     // uint compute_vcdim_loc() ;
     // DELETED on simplify branch
     
+
+    // =======================================================
+    // add this for computing vcdim with upper-bound technique :
+    uint compute_vcdim_reverse(ordering ord=ord_kcore, // see ordering enum above
+                       bool kcore_ubs = false, // ub according to glob kcore ord
+                       bool local_ubs = false, // use local ubs to decr ub
+                       bool reduce = true, // reduce graph w.r.t. high deg
+                       bool sparse = false, // sparse pass first
+                       bool ball2 = true, // restrict search to B(x_1,2)
+                       uint maxvisits = 64, // param for greedy_vcdim_lb()
+                       bool just_overhead = false // stop before main loop
+                        ) ;
+
+
+
     uint greedy_vcdim_lb(const uint maxvisits = 64) ;
     
     std::vector<uint> kcore_elim_ub(const std::vector<uint> & rank) ; // compute local_ub_cont bounds based on a kcore like elimination according to ordering given by [rank].
 
-    void reduce_graph() ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^lb) plus a minimal set of nodes preserving traces on high deg. nodes.
+    bool reduce_graph(uint target = 0) ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^lb) plus a minimal set of nodes preserving traces on high deg. nodes.
     // We don't need a parameter : do it from the attribute 'target'
 
     const graph & get_graph() const { return g; }
@@ -146,7 +159,8 @@ private:
        std::vector<node>::iterator x_ball_it, //cur. node in array of candidates
        std::vector<node>::iterator x_ball_end, // end of array
        const shat_set_table & sh_par, // table of current shat set
-       uint size) ;
+       uint size,
+       bool reverse=false) ;
 
     // Same as previous, but visits all shattered sets instead of targetting only those with size greater than lower_bound.
     uint compute_shattered_all
