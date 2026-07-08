@@ -26,11 +26,13 @@ endif()
 
 # 
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O3") # -DNDEBUG
+# set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O0") # -DNDEBUG
 message(STATUS "  Flags Debug: ${CMAKE_CXX_FLAGS_DEBUG}")
 message(STATUS "  Flags RelWithDebInfo: ${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 message(STATUS "  Flags Release: ${CMAKE_CXX_FLAGS_RELEASE}")
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -std=c++17 -Wall -Wno-deprecated-copy")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -g -O3 -std=c++17 -Wall")  # removed -Wno-deprecated-copy
+# add some options for debugging : -g, -O0
 # set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${EXTRA_EXE_LINKER_FLAGS} -pthread")
 
 message(STATUS "  CXX Flags: ${CMAKE_CXX_FLAGS}")
@@ -46,17 +48,17 @@ add_library(common OBJECT
          src/vcdim.cc
 )
 
-add_library(mod_decomp OBJECT
-        # src/modular-decomposition/modular/compute/assembly.cpp
-        # src/modular-decomposition/modular/compute/MDComputeNode.cpp
-        # src/modular-decomposition/modular/compute/MDSolver.cpp
-        # src/modular-decomposition/modular/compute/misc.cpp
-        # src/modular-decomposition/modular/compute/pivot.cpp
-        # src/modular-decomposition/modular/compute/promotion.cpp
-        # src/modular-decomposition/modular/compute/refinement.cpp
-        src/md/MDTree.cpp
-)
-# src/modular-decomposition/ds/*.cpp ???
+# add_library(mod_decomp OBJECT
+#         # src/modular-decomposition/modular/compute/assembly.cpp
+#         # src/modular-decomposition/modular/compute/MDComputeNode.cpp
+#         # src/modular-decomposition/modular/compute/MDSolver.cpp
+#         # src/modular-decomposition/modular/compute/misc.cpp
+#         # src/modular-decomposition/modular/compute/pivot.cpp
+#         # src/modular-decomposition/modular/compute/promotion.cpp
+#         # src/modular-decomposition/modular/compute/refinement.cpp
+#         src/md/MDTree.cpp
+# )
+# add -Wno-deprecated-copy if this is enabled
 
 # target_link_libraries (CH LINK_PUBLIC common)
 

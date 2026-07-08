@@ -19,8 +19,8 @@ clean:
 	rm -fr _build
 
 
-mod-decomp: 
-	cmake -S . -B ./build -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
+# mod-decomp: 
+# 	cmake -S . -B ./build -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
 
 
 example: build
