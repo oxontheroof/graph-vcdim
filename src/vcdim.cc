@@ -194,7 +194,7 @@ uint vcdim::compute_vcdim(ordering ord,
 
     // ------- Get local_ub_cont, upper_bound and pretty good lower_bound ---
     
-    init_ub_cont();
+    init_ub_cont();  // already done with init of the class
     greedy_vcdim_lb(maxvisits);
     
     
@@ -501,6 +501,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
 
     bool stop_loop = false;
+    graph g_copy(g);  // try with default constructor ...
 
     while (!stop_loop && upper_bound > 0) {
 
@@ -522,6 +523,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         bool is_ub_reachable = reduce_graph(upper_bound);
         if (! is_ub_reachable) {  // cannot reach upper-bound : decrease it and continue
             --upper_bound;
+            g = g_copy;  // see if this works...
             continue;
         }
         // }
@@ -752,7 +754,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
             
             if (lower_bound >= upper_bound) break;
             if (lower_bound >= upper_bound - 1) {
-                std::cerr << "After loop searching ub, found ub - 1; returning ub - 1";
+                std::cerr << "After loop searching ub, found ub - 1; returning ub - 1\n";
                 return lower_bound;
             }
 
@@ -1076,10 +1078,10 @@ bool vcdim::reduce_graph(uint target) {
 
 
     if (target == 0) {  // (initial version) 
-        target = lower_bound + 1;  
+        target = lower_bound + 1;
     }
     // else, it should be ~upper_bound    
-    uint least_deg = (1 << target) - 1;
+    uint least_deg = (1 << (target - 1)) - 1;
 
     uint H_size = g.nb_nodes();
     uint G_size = g.nb_nodes();
@@ -1097,9 +1099,7 @@ bool vcdim::reduce_graph(uint target) {
         
         std::cerr << "Reduction loop beginning with " << state_size << " nodes in G + H \n";
         
-        // computation of H (= x_ball)
-        // init_ub_cont();  // we have to do this at each iteration to make H work
-        x_ball.clear();
+        x_ball.clear();  // this is H
         for (node u : g.nodes()) {
             // if (local_ub_cont[u] >= target) {
             if (g.degree(u) >= least_deg) {
