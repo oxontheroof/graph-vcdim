@@ -13,7 +13,9 @@ partition::partition(const uint n)
     for (elt e = 0; e < _n; ++e) { elements[e] = e; }
     for (elt e = 0; e < _n; ++e) { pos_of[e] = e; }
     init();
-    init_binomials();
+
+    // useless when local_ubs=false; resize causes a crash
+    // init_binomials();
 }
 
 void partition::init() {

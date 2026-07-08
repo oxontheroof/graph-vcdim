@@ -148,6 +148,8 @@ public:
 
     void init_bounds(bool print=false) ; // rather slow upper bounds
 
+    void debug_lubc();  // just to debug local_ub_cont
+
 private:
 
     // Init local bounds (NOT global)
