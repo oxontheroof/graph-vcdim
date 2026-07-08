@@ -5,7 +5,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <iostream>
+#include <vector>
 
 #include "set_system.hh"
 #include "md/Graph.hpp"
@@ -70,8 +72,40 @@ public:
     std::vector<uint> kcore_ranking(bool verbose = false) const ; // ranks nodes according to their kcore number (smaller k gets smaller rank).
     std::vector<uint> kcore_ranking (const std::vector<uint> &prerank) const ; // same but preserves prerank ordering (nodes with same prerank get reranked among them).
     
-    ds::graph::Graph mdgraph_convert();  // convert to mdgraph
-    graph(ds::graph::Graph);  // create from mdgraph
+
+    // ==============================
+    // Conversion with version for MD
+
+    // convert to mdgraph
+    ds::graph::Graph mdgraph_convert() {
+        std::size_t n = nb_nodes();
+        std::vector<std::pair<int, int>> edges;
+        edges.reserve(nb_edges());
+        
+        for (node x : nodes()) {
+            for (node y : neighbors(x)) {
+                if (x != y) {  // avoid self-loops
+                    edges.push_back({x, y});
+                }
+            }
+        }
+
+        ds::graph::Graph dsg(n, edges, false);  // don't know what's dense, but not for big graphs
+        return dsg;
+    }
+
+    // create from mdgraph
+    graph(ds::graph::Graph dsg) {
+        int n = dsg.number_of_nodes();
+        for (int v = 0; v < n; ++v) {
+            std::vector<int> neighbours_v = dsg.neighbors(v);
+            for (int u : neighbours_v) {
+                add_edge((node)u, (node)v);  // hope cast will do
+            }
+        }
+    }
+
+
 
 private:
     std::vector<node>::iterator
