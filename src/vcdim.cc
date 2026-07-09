@@ -534,8 +534,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         std::cerr << " --- Some stats about g, in the loop : ";
         g.stats(); 
 
-        init_ub_cont();  ///  SOMETHING BAD HAPPENS HERE
-        /// --> C'est cet appel qui déclenche une UB : 
+        init_ub_cont();
         
         // We don't need lower bounds now
         // greedy_vcdim_lb(maxvisits);
@@ -544,7 +543,6 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         // ----- Reduce graph to high deg. nodes while preserving traces ------
 
         // this will move
-        // if (reduce) {
         bool is_ub_reachable = reduce_graph(upper_bound);
         if (! is_ub_reachable) {  // cannot reach upper-bound : decrease it and continue
             
@@ -552,7 +550,6 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
             g = g_copy;  // see if this works...
             continue;
         }
-        // }
         init_ub_cont();  // again after the reduction (for degrees)
 
         
@@ -572,8 +569,8 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         }
         // std::cerr <<"  local_ub_cont high deg only: ";
         // distrib(high_deg_ubs).print(std::cerr);
-        std::cerr << nodes.size() <<" nodes with degree >= 2^lb-1 = "
-                << ((1 << lower_bound) - 1) <<"\n";
+        std::cerr << nodes.size() <<" nodes with degree >= 2^(ub-1) - 1 = "
+                << ((1 << (upper_bound - 1)) - 1) <<"\n";
 
         // =================================
         // petit check idiot, ne devrait pas être utile
@@ -686,7 +683,6 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         // =======================================================================
         // -- Sparse version of main loop: to obtain tight local ub on many nodes --
-        // what is this good for ? why better ub ? try to use before if useful
 
         // Defaulted to 0
         // if (sparse) {
@@ -714,43 +710,34 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         uint root_nb = 0;
         
 
-        // ========================================
-        // !!! WE JUST LOOK at 'nodes' for our loop ... but why not at ball restriction ?
-        // --> in fact even better with local_ub_cont[y] !
-
         for (uint xi = 0; xi < nodes.size(); ++xi) { 
             node x = nodes[xi]; // Search shattered sets S containing x and nodes after x:
             assert(rank[x] == xi);
             progress(xi, nodes.size(),1);
 
-            // ============================================
-            // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont (OK)
-            // pourquoi est-ce qu'on ne le fait pas en dehors ?
-
+            // kcore_ub_cont change au fur et à mesure
             local_ub_cont[x] = std::min(local_ub_cont[x],
                                         std::max(lower_bound, kcore_ub_cont[x]));
             
-            // if (local_ub_cont[x] > lower_bound) {
-            if (local_ub_cont[x] >= upper_bound) {
+            if (local_ub_cont[x] >= upper_bound) {  // only nodes where we can expect upper_bound
 
                 root_nb += 1;
 
-                if (ball2) {
-                    // Compute B(x,2) \cap { remaining high deg nodes }:
+                if (ball2) { // Compute B(x,2) \cap { remaining high deg nodes }:
                     x_ball.clear();
                     for (node v : g.neighbors(x)) {
 
                         // =============================================
                         // HERE : we could put a stronger condition (degen(v) + 1 < target)
-                        // if (g.degree(v) + 1 <= lower_bound) continue; // if a shat. set of size > lower_bound contains x and y, some node v must be neighbor of all shat. set and thus has deg+1 > lower_bound
-                        if (g.degree(v) + 1 < upper_bound) continue; // if a shat. set of size >= upper_bound contains x and y, some node v must be neighbor of all shat. set and thus has deg+1 > upper_bound
+                        if (g.degree(v) + 1 < upper_bound) continue; 
+                        // if a shat. set of size >= upper_bound contains x and y, some node v 
+                        // must be neighbour of all shat. set and thus has deg+1 > upper_bound
                         deg_sum += 1.;
                         
                         for (node y : g.neighbors(v)) {
                             if ( ( ! ball_seen[y] ) // already added
                                 && rank[y] >= xi // y comes after x in the ordering
-                                // && local_ub_cont[y] > lower_bound // we look for a shatttered set greater than lower_bound
-                                && local_ub_cont[y] >= upper_bound // we look for a shatttered set greater_eq than upper_bound
+                                && local_ub_cont[y] >= upper_bound // we look for a shatttered set of size >= upper_bound
                             ) {
                                 x_ball.push_back(y);
                                 ball_seen[y] = true;
@@ -769,24 +756,17 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
                     compute_shattered_with(local_ub_cont[x],
                                         x_ball.begin(), x_ball.end(),
                                         empty_shat_set, 0, true);
-
                 } else {
 
                     compute_shattered_with(local_ub_cont[x],
                                         nodes.begin() + xi, nodes.end(),
                                         empty_shat_set, 0, true);
-
                 }
             }
             
-            if (lower_bound >= upper_bound) return lower_bound;  // or break
+            if (lower_bound >= upper_bound) return lower_bound;
 
-
-            // ===========================================================
-            // (0-defaulted for the moment)
-            // EXPLICATION : on ne va plus jamais utiliser x à partir d'ici; 
-            // mais quand est-ce qu'on a pu modifier local_ub_inter[y] ?
-
+            // 0-defaulted actually
             if (local_ubs) { // update local upper bounds when excluding x:
                 for(node y : g.neighbors(x)) {
                     local_ub_inter[y].pop_back();  // retire la dernière des ub sur des sh. sets dans {y, ...} --- est-ce bien y ?
@@ -809,7 +789,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         
         }
 
-        if (lower_bound >= upper_bound - 1) {
+        if (lower_bound >= upper_bound - 1) {  // We may stop at this moment
             std::cerr << "After loop searching ub, found ub - 1; returning ub - 1\n";
             return lower_bound;
         }
@@ -820,19 +800,16 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         std::cerr <<"avg_degree="<< deg_sum / double(root_nb) <<"\n";
         std::cerr <<"avg_ball_size="<< bsize_sum / double(root_nb) <<"\n";
 
-        // return lower_bound;
         --upper_bound;
     }
 
-    return lower_bound; // THIS IS THE FINAL PROPERTY
+    return lower_bound; // lower_bound is always the size of the greatest shattered set found
 }
 
 
 
 
 
-// THIS is the interesting part / DFS
-// NOTE : the signature of the function could be void (?), we only update ub / lb
 uint vcdim::compute_shattered_with
     (uint loc_ub,
      std::vector<node>::iterator x_ball_it, // cur. node in array of candidates
@@ -845,9 +822,9 @@ uint vcdim::compute_shattered_with
     ++nb_visits_total;
     loc_ub = std::min(loc_ub, local_ub_cont[x]);
 
-    // this test must be modified, but we still return lower_bound
+    /////////// this test must be modified, but we still return lower_bound
     if (loc_ub <= (reverse ? upper_bound - 1 : lower_bound)) return lower_bound;
-    // this test should not be useful in our version :
+    /////////// this test should not be useful in our version :
     if (g.degree(x) + 1 < sh_par.table.size()) return lower_bound; // not shattered : not enough traces to fill the second half of the table
     
     // We add this test to cut the search when upper_bound was reached (may happen quickly with reverse)
@@ -863,7 +840,8 @@ uint vcdim::compute_shattered_with
     
     // minimum size of parts to allow to grow to a shattered set of size ub / lb + 1
     // note that with the previous test on ub vs lb, this does not fail with upper_bound
-    uint min_size_part = 1 << ((reverse ? upper_bound - 1 : lower_bound) - size); 
+    uint min_size_part = (1 << ((reverse ? upper_bound - 1 : lower_bound) - size)) - 1;  
+    // don't forget the -1 here ! 
 
 
     for (node u : g.neighbors(x)) {
@@ -874,7 +852,7 @@ uint vcdim::compute_shattered_with
         
         // with reverse, BOTH can be moved in an outside loop to run faster (Deg > 2^d)
         if (--table[y_u] < min_size_part) {
-            return lower_bound; // cannot grow > lower_bound
+            return lower_bound; // cannot grow >= upper_bound
         } else if (table[y_u] <= 1) {
             continue_growing = false; // cannot split into two classes
         }
@@ -898,7 +876,7 @@ uint vcdim::compute_shattered_with
     }
 
     // AT THIS POINT : shat_set + x is shattered; we can update lb, and return if upper-bound is reached
-    
+
     
     shat_set.push_back(x);
     ++size;
@@ -909,8 +887,9 @@ uint vcdim::compute_shattered_with
                   <<" : "<< shat_set <<" is shattered\n";
         
         if (lower_bound >= upper_bound) return lower_bound;  
-        // always true, but may happen quickly with reverse : cut the search immediately
+        // again, may happen quickly with reverse : cut the search immediately
     }
+    
     if (continue_growing) {
         for (node y : g.neighbors(x)) node_mask[y] ^= mask_x; // update traces
         while (++x_ball_it != x_ball_end && max_shat < loc_ub
@@ -973,7 +952,11 @@ uint vcdim::update_upper_bound() {
 
     another solution to achieve optimal time (?) on all tests : 
     take initial graph, reduce for lb, then lb + 1, ... then ub 
-    (store all intermediate results, just cost of copy ... (maybe can be made linear but complex))
+    (store all intermediate results, just cost of copy ...)
+
+    OR : do this, but only mark nodes; then try to reconstruct the steps in total linear time
+    maybe sort of mapping : ub first, then ub - 1 ... and reconstruction consists in
+    virtually extending the size of the graph and adding new edges
 
 
 */
@@ -1030,8 +1013,8 @@ bool vcdim::reduce_graph(uint target) {
         // This builds the partition of neighbors with specific traces:        
         for (node u : x_ball) { new_part.split_left(g.neighbors(u)); }
         std::cerr << new_part.nb_parts() <<" parts vs "<< g.nb_nodes()
-                <<" nodes, for "<< x_ball.size() <<" high deg nodes " 
-                << "(but |elts in part| = " << new_part.nb_elts() << ")\n";
+                <<" nodes, for "<< x_ball.size() <<" high deg nodes ";
+                // << "(but |elts in part| = " << new_part.nb_elts() << ")\n";
 
         reducted_graph_nodes.clear();
         for (uint i = 0; i < new_part.nb_elts() ; ) {
@@ -1045,19 +1028,16 @@ bool vcdim::reduce_graph(uint target) {
         std::cerr <<"subset size (and not all H) : " << reducted_graph_nodes.size() <<"\n";
         assert(reducted_graph_nodes.size() == new_part.nb_parts());
 
-        /// UNE ERREUR ARRIVE À PARTIR D'ICI
 
         std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig bellow
         std::vector<node> mapping(g.nb_nodes(), node(-1));
 
-        /// ICICIIIII
+
         g = g.induced_subgraph(reducted_graph_nodes, mapping);
         for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
             assert(i <= mapping[i] && (i == 0 || mapping[i-1] <= mapping[i]));
             mapping_to_orig[i] = mapping_to_orig[mapping[i]];
         }
-
-        debug_lubc();
 
 
         H_size = x_ball.size();
@@ -1068,14 +1048,8 @@ bool vcdim::reduce_graph(uint target) {
     } while (--max_nb_reductions > 0 && state_size > H_size + G_size && check_target(target, H_size, G_size));
     std::cerr << " ======================= \n";
 
-
     // We do NOT use local_ub_cont in the loop : degree is enough
-    //greedy_vcdim_lb();
-
-    debug_lubc();
-
-    /// THE SIZE OF G HERE BECOMES the size of lubc after (but lubc still like before)
-
+    // greedy_vcdim_lb();
 
     return check_target(target, H_size, G_size);
 }
