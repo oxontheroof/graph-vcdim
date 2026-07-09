@@ -75,7 +75,9 @@ class vcdim {
            implying |S| <= 1 + log_2(deg(x)+1).
          */
     
-
+    // std::vector<uint> coreness;  // coreness[x] := highest k such that x is in a k-core
+    // This is useful as stronger constraint than degree on some tests, and as an easy 
+    // parameter to maintain on the graph when removing nodes (BUT THEN only on the given order)
 
     std::vector<uint> local_lb; // Lower bound of the maximum size of a shattered set included in N[x].
     std::vector<node> x_ball; // Store the ball around a node.
@@ -85,16 +87,8 @@ class vcdim {
     std::vector<bool> in_nodes; // Listed in [nodes].
     std::vector<mask> node_mask; // Mask of a node according to its trace on the shattered currently explored.
     
-    // ===========================================
-    // UB AND LB : we now use upper_bound for 
-    // {
-    //  main loop, 
-    //  graph reduction
-    // } 
     
     uint lower_bound, upper_bound; // Bounds on VC dim
-    // uint target;  // the size of a shattered set we are searching for
-    // uint least_deg;  // the minimal degree of a node in a sh. set of size target
     
     
     std::vector<uint> nb_visits; // count visits to a node

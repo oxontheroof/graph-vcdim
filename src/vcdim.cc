@@ -4,7 +4,7 @@
 #include <ctime>
 #include <fstream>
 // #include <iterator>
-#include <memory>
+// #include <memory>
 #include <utility>
 #include <algorithm>
 // #include <queue>
@@ -574,7 +574,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         // =================================
         // petit check idiot, ne devrait pas être utile
-        if (nodes.size() == 0 || lower_bound >= upper_bound) return lower_bound;
+        // if (nodes.size() == 0 || lower_bound >= upper_bound) return lower_bound;
 
 
         // ====================================================================
@@ -583,24 +583,26 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         std::vector<uint> kcore_rank;
 
-        if (ord == ord_kcore) {
-            // k-core ranking, with high-deg nodes first
-            std::vector<uint> prerank(g.nb_nodes());
-            for (node u : g.nodes()) {
-                if (local_ub_cont[u] > lower_bound) {
-                    prerank[u] = 1;
-                } else {
-                    prerank[u] = 0;
-                }
-            }
+        // if (ord == ord_kcore) {
+        //     // k-core ranking, with high-deg nodes first
+        //     std::vector<uint> prerank(g.nb_nodes());
+        //     for (node u : g.nodes()) {
+        //         if (local_ub_cont[u] > lower_bound) {
+        //             prerank[u] = 1;
+        //         } else {
+        //             prerank[u] = 0;
+        //         }
+        //     }
         
-            kcore_rank = g.kcore_ranking(prerank);
+        //     kcore_rank = g.kcore_ranking(prerank);
         
-            std::sort(nodes.begin(), nodes.end(),
-                    [&kcore_rank](const node u, const node v) {
-                        return kcore_rank[u] < kcore_rank[v];
-                    });
-            }
+        //     std::sort(nodes.begin(), nodes.end(),
+        //             [&kcore_rank](const node u, const node v) {
+        //                 return kcore_rank[u] < kcore_rank[v];
+        //             });
+        // }
+        
+        
         /*
         } else if (ord == ord_degree) {
 
@@ -664,8 +666,8 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
                 else rank_all[u] = kcore_rank[u];
             }
             kcore_ub_cont = kcore_elim_ub(rank_all);
-            /// HERE, kcore_ub_cont took the wrong size .... 
-        } 
+            /// HERE, kcore_ub_cont takes the size of the current g, and it modifies local_ub_cont
+        }
 
         assert(kcore_ub_cont.size() >= g.nb_nodes());
 
@@ -673,36 +675,42 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         // --- Use local upper bounds (on shat. set included in N[u] for all u) ---
         // Why ?? not really useful when reduction gets bigger
 
+
         uint nb_loc_max = 0;
-            
         if (local_ubs) {
             compute_local_upper_bounds(1);
             nb_loc_max = update_upper_bound();  
             // retourne le nb de nodes qui ont une local_ub[_???] maximale
         }
 
+
         // =======================================================================
         // -- Sparse version of main loop: to obtain tight local ub on many nodes --
 
+
         // Defaulted to 0
-        // if (sparse) {
-        //     sparse_ub_cont(std::max(lower_bound - 1,uint(3)), ball2);
-        // }
+        if (sparse) {
+            sparse_ub_cont(std::max(lower_bound - 1,uint(3)), ball2);
+        }
+
 
         // ===========================================
         // -- Just measure overhead. --
-        // just for one step ...
+        
 
         if (just_overhead) {
-            return 0;
+            --upper_bound;  // we will go to the end of the loop
+            continue;
+            // return 0;
         }
-
 
 
         // ---- Main loop: scan all shattered subsets of high deg nodes --------
 
-        std::vector<uint> ball_seen(g.nb_nodes(), false);
 
+        // =======================================================
+        // TODO : move this to somewhere before
+        std::vector<uint> ball_seen(g.nb_nodes(), false);
         nb_shattered = 0;
         nb_visits_total = 0;
         double bsize_sum = 0.;
@@ -802,6 +810,10 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         --upper_bound;
     }
+    // if (just_overhead) {
+    //     std::cerr << "Did all loop with reduction only\n";
+    //     return 0;
+    // }
 
     return lower_bound; // lower_bound is always the size of the greatest shattered set found
 }
@@ -1048,7 +1060,11 @@ bool vcdim::reduce_graph(uint target) {
     } while (--max_nb_reductions > 0 && state_size > H_size + G_size && check_target(target, H_size, G_size));
     std::cerr << " ======================= \n";
 
-    // We do NOT use local_ub_cont in the loop : degree is enough
+    // We do not use local_ub_cont in the loop as degree is enough
+    // but we have to recompute the high-degree nodes here :
+    init_ub_cont();
+
+    // doing this here is out of context
     // greedy_vcdim_lb();
 
     return check_target(target, H_size, G_size);
@@ -1080,6 +1096,8 @@ void progress(uint xi, size_t sz, uint incr) { // printerr progress [i/sz]
 // something with binomials : 
 std::vector<uint> vcdim::kcore_elim_ub(const std::vector<uint> & rank) {
     
+    // =======================================================
+    // TODO : introduce coreness attribute, use it and maintain it
     // Compute coreness of each node according to rank order:
     std::vector<uint> higher_deg(g.nb_nodes());
     uint kmax = 0;
