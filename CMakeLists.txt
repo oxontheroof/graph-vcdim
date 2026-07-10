@@ -46,18 +46,32 @@ add_library(common OBJECT
          src/graph.cc
          src/partition.cc
          src/vcdim.cc
+
+
+        # for mod_decomp now
+        src/md/readwrite/edge_list.cpp
+        src/md/util/profiler.cpp
+        src/md/util/Random.cpp
+        src/md/util/util.cpp
+
+        src/md/Bitmap.cpp
+        src/md/FastSet.cpp
+        src/md/MDComputeNode.cpp
+        src/md/MDSolver.cpp
+        src/md/MDTree.cpp
+        src/md/assembly.cpp
+        src/md/misc.cpp
+        src/md/pivot.cpp
+        src/md/promotion.cpp
+        src/md/refinement.cpp
+
+        # no need of this (redefines main)
+        # src/md/modular-bench.cpp
 )
 
-add_library(mod_decomp OBJECT
-        # src/modular-decomposition/modular/compute/assembly.cpp
-        # src/modular-decomposition/modular/compute/MDComputeNode.cpp
-        # src/modular-decomposition/modular/compute/MDSolver.cpp
-        # src/modular-decomposition/modular/compute/misc.cpp
-        # src/modular-decomposition/modular/compute/pivot.cpp
-        # src/modular-decomposition/modular/compute/promotion.cpp
-        # src/modular-decomposition/modular/compute/refinement.cpp
-        src/md/MDTree.cpp
-)
+# add_library(mod_decomp OBJECT
+
+# )
 # add -Wno-deprecated-copy if this is enabled
 
 # target_link_libraries (CH LINK_PUBLIC common)

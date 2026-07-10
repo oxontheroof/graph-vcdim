@@ -11,6 +11,7 @@
 #include "index.hh"
 // #include "distrib.hh"
 // #include "md/Graph.hpp"
+#include "md/MDTree.hpp"
 #include "set_system.hh"
 #include "partition.hh"
 #include "vcdim.hh"
@@ -293,6 +294,11 @@ int main (int argc, char **argv) {
             ds::graph::Graph dsg = g.mdgraph_convert();
             std::cerr << "converted to mdgraph \n";
 
+
+            modular::MDTree mdt = modular::modular_decomposition(dsg);
+            std::cerr << "computed mdtree; graph has modular-width " << mdt.modular_width() << std::endl;
+
+
             graph gp(dsg);
             std::cerr << "converted back to graph\n";
             gp.stats();
@@ -300,12 +306,10 @@ int main (int argc, char **argv) {
 
             ds::graph::Graph dsg2 = g.mdgraph_convert();
             std::cerr << "converted to mdgraph again ... \n";
-
             graph gp2(dsg2);
             std::cerr << "converted back to graph\n";
             gp2.stats();
             vcdim vgcp2(gp2);
-
             std::cout << "read" << std::endl;
         } else if (com == "vcdim-lb-opt") {
             uint maxvisits = uint(std::stoi(args[i++]));

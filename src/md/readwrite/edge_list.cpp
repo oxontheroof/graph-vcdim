@@ -1,6 +1,6 @@
 #include <map>
 
-#include "../ds/graph/Graph.hpp"
+#include "../Graph.hpp"
 #include "edge_list.hpp"
 
 namespace readwrite {
