@@ -5,10 +5,12 @@
 #include <fstream>
 // #include <iterator>
 // #include <memory>
+#include <iostream>
 #include <utility>
 #include <algorithm>
 // #include <queue>
 #include <limits>  // added to fix 'numeric_limits is not a member of std'
+#include <vector>
 
 #include "graph.hh"
 #include "integers.hh"
@@ -41,9 +43,6 @@ vcdim::vcdim(const graph & gr, uint known_lb, uint vcdim_target)
           nb_shattered(0),
           nb_visits_total(0)
 {
-
-    ////////  CAREFUL : we do not want so much the ub to be to high, SEE init_ub()
-
     for (node u : g.nodes()) { mapping_to_orig[u] = u; } // identity
     shat_set.reserve(8*sizeof(mask));
     local_ub_inter.add_set(g.nb_nodes() - 1);
@@ -984,6 +983,25 @@ bool vcdim::reduce_graph(uint target) {
     // change to bool --> 'target still reachable'
     // all possible reductions here (H, then G, [then ???])
 
+    // TODO : compute ALL reductions for target from lb to target when target != 0
+    // else ... try to comply with previous version ...
+    // the overall goal is keeping each step simple + computing only two tables
+
+    // we keep in memory to which 'target graphs' each node belongs to : 
+    // it is sufficient to retain the highest target (because of inclusions) 
+    std::vector<uint> highest_target_h(g.nb_nodes(), 0);
+    std::vector<uint> highest_target_g(g.nb_nodes(), 0);
+
+    // the degree of the vertices will change when (virtually) removing vertices of G
+    std::vector<uint> current_degree(g.nb_nodes());
+    for (node u : g.nodes()) current_degree[u] = g.degree(u);
+
+
+
+
+
+    // ========================================
+    // PREVIOUS CODE begins
 
     if (target == 0) {  // (initial version) 
         target = lower_bound + 1;

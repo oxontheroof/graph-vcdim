@@ -7,8 +7,10 @@
 #include <unordered_map>
 #include <cmath>
 
+#include "graph.hh"
 #include "index.hh"
 // #include "distrib.hh"
+// #include "md/Graph.hpp"
 #include "set_system.hh"
 #include "partition.hh"
 #include "vcdim.hh"
@@ -285,7 +287,25 @@ int main (int argc, char **argv) {
             check_open(ifs);
             graph g(ifs);
             ifs.close();
+            g.stats();
             vcdim vcg(g);
+
+            ds::graph::Graph dsg = g.mdgraph_convert();
+            std::cerr << "converted to mdgraph \n";
+
+            graph gp(dsg);
+            std::cerr << "converted back to graph\n";
+            gp.stats();
+            vcdim vgcp(gp);
+
+            ds::graph::Graph dsg2 = g.mdgraph_convert();
+            std::cerr << "converted to mdgraph again ... \n";
+
+            graph gp2(dsg2);
+            std::cerr << "converted back to graph\n";
+            gp2.stats();
+            vcdim vgcp2(gp2);
+
             std::cout << "read" << std::endl;
         } else if (com == "vcdim-lb-opt") {
             uint maxvisits = uint(std::stoi(args[i++]));

@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "set_system.hh"
-// #include "md/Graph.hpp"
+#include "md/Graph.hpp"
 
 using node = elt;
 
@@ -73,42 +73,44 @@ public:
     std::vector<uint> kcore_ranking (const std::vector<uint> &prerank) const ; // same but preserves prerank ordering (nodes with same prerank get reranked among them).
     
 
-    // graph copy(graph g) {
-
-    // }
-
     // ==============================
     // Conversion with version for MD
 
-    // // convert to mdgraph
-    // ds::graph::Graph mdgraph_convert() {
-    //     std::size_t n = nb_nodes();
-    //     std::vector<std::pair<int, int>> edges;
-    //     edges.reserve(nb_edges());
+    // convert to mdgraph
+    ds::graph::Graph mdgraph_convert() {
+        std::size_t n = nb_nodes();
+        std::vector<std::pair<int, int>> edges;
+        edges.reserve(nb_edges());
         
-    //     for (node x : nodes()) {
-    //         for (node y : neighbors(x)) {
-    //             if (x != y) {  // avoid self-loops
-    //                 edges.push_back({x, y});
-    //             }
-    //         }
-    //     }
+        for (node x : nodes()) {
+            for (node y : neighbors(x)) {
+                if (x != y) {  // avoid self-loops
+                    edges.push_back({x, y});
+                }
+            }
+        }
 
-    //     ds::graph::Graph dsg(n, edges, false);  // don't know what's dense, but not for big graphs
-    //     return dsg;
-    // }
+        ds::graph::Graph dsg(n, edges, false);  // don't know what's dense, but not for big graphs
+        return dsg;
+    }
 
-    // // create from mdgraph
-    // graph(ds::graph::Graph dsg) {
-    //     int n = dsg.number_of_nodes();
-    //     for (int v = 0; v < n; ++v) {
-    //         std::vector<int> neighbours_v = dsg.neighbors(v);
-    //         for (int u : neighbours_v) {
-    //             add_edge((node)u, (node)v);  // hope cast will do
-    //         }
-    //     }
-    // }
+    graph(ds::graph::Graph & dsg) : set_system() {
+        int n = dsg.number_of_nodes();
+        for (int v = 0; v < n; ++v) {
+            std::vector<int> neighbours_v = dsg.neighbors(v);
+            for (int u : neighbours_v) {
+                if (u < v) add_edge((node)u, (node)v);  // hope cast will do
+                // don't put twice the edges (never checked) 
+            }
+        }
 
+        // don't forget isolated nodes
+        for (node u : nodes()) {
+            if (set_size(u) == 0) {
+                add(u, u);
+            }
+        }
+    }
 
 
 private:
