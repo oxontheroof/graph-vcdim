@@ -25,13 +25,13 @@ if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" OR "${CMAKE_CXX_COMPILER_ID}" STR
 endif()
 
 # 
-# set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O3") # -DNDEBUG
-set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O0") # -DNDEBUG
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O3") # -DNDEBUG
+# set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-g -O0") # -DNDEBUG
 message(STATUS "  Flags Debug: ${CMAKE_CXX_FLAGS_DEBUG}")
 message(STATUS "  Flags RelWithDebInfo: ${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
 message(STATUS "  Flags Release: ${CMAKE_CXX_FLAGS_RELEASE}")
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -g -O0 -std=c++17 -Wall -Wno-deprecated-copy")  # removed -Wno-deprecated-copy
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${EXTRA_CXX_FLAGS} -g -O3 -std=c++17 -Wall -Wno-deprecated-copy")  # removed -Wno-deprecated-copy
 # add some options for debugging : -g, -O0
 # set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${EXTRA_EXE_LINKER_FLAGS} -pthread")
 
@@ -48,7 +48,6 @@ add_library(common OBJECT
          src/vcdim.cc
 
 
-        # for mod_decomp now
         src/md/readwrite/edge_list.cpp
         src/md/util/profiler.cpp
         src/md/util/Random.cpp

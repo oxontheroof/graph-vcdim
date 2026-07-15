@@ -10,11 +10,11 @@
 #include "graph.hh"
 #include "index.hh"
 // #include "distrib.hh"
-// #include "md/Graph.hpp"
-#include "md/MDTree.hpp"
 #include "set_system.hh"
 #include "partition.hh"
 #include "vcdim.hh"
+#include "md/MDTree.hpp"
+
 
 
 // ----------- helper functions for reading args -----------------
