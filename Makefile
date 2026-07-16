@@ -8,6 +8,9 @@ _build: CMakeLists.txt
 unit: _build
 	cd _build; make unit && ./unit
 
+debug:
+	mkdir -p _build
+	cd _build; cmake -DCMAKE_BUILD_TYPE:STRING=Debug .. && make
 
 release:
 	mkdir -p _build

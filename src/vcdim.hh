@@ -95,6 +95,10 @@ class vcdim {
     uint64_t nb_shattered; // count total number of shattered sets visited
     uint64_t nb_visits_total; // count total number of node visits
 
+    // We retain the reducted graphs each node belongs to
+    std::vector<uint> highest_target_g;
+    std::vector<uint> highest_target_h;
+
 public:
     
     vcdim(const graph & gr, uint known_lb=0, uint vcdim_target=0) ;
@@ -129,8 +133,8 @@ public:
     
     std::vector<uint> kcore_elim_ub(const std::vector<uint> & rank) ; // compute local_ub_cont bounds based on a kcore like elimination according to ordering given by [rank].
 
-    bool reduce_graph(uint target = 0) ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^lb) plus a minimal set of nodes preserving traces on high deg. nodes.
-    // We don't need a parameter : do it from the attribute 'target'
+    uint reduce_graph(uint target = 0) ; // Reduce graph to high deg. nodes (i.e. deg.+1 >= 2^target) plus a minimal set of nodes preserving traces on high deg. nodes.
+    // returns an upper-bound based on reduction 
 
     const graph & get_graph() const { return g; }
 
@@ -143,6 +147,8 @@ public:
     void init_bounds(bool print=false) ; // rather slow upper bounds
 
     void debug_lubc();  // just to debug local_ub_cont
+    bool is_shattered(std::vector<node> set);  // tests if a given set is shattered (by computing all traces)
+
 
 private:
 
