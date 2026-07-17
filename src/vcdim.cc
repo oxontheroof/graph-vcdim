@@ -226,6 +226,7 @@ uint vcdim::compute_vcdim(ordering ord,
 
     if (reduce) {
         reduce_graph();
+        // g.export_to_file("reduced_vcdim.txt");
     }
     
     // --------- Only high deg nodes can be part of a large shattered set ---
@@ -388,8 +389,6 @@ uint vcdim::compute_vcdim(ordering ord,
         node x = nodes[xi]; // Search shattered sets S containing x and nodes after x:
         assert(rank[x] == xi);
         progress(xi, nodes.size(),1);
-
-        first_shatset_node = x;
 
         // ============================================
         // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont (OK)
@@ -569,8 +568,10 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     uint reduction_ub = reduce_graph(upper_bound);
     upper_bound = std::min(reduction_ub, upper_bound);
 
-    graph g_copy2(g);  /// copy for doing tests on the result of reduce
+    /// do tests on the result of reduce --> but legitimate to have something weaker here ...
+    // g.export_to_file("reduced_vcdim-reverse.txt");
     
+
     // one way of sorting the graph's neighbourhoods = rebuilding the graph from scratch
 
     // Sorting neighbourhoods 
@@ -639,25 +640,21 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     }
     
     nodes.clear();
-    // nodes_target_bounds[0] = 0;
-    for (uint b = 0; b < upper_bound; ++b) {
+
+    for (int b = upper_bound; b >= 0; --b) {
         for (node u : nodes_by_rank[b]) {
             nodes.push_back(u);
             in_nodes[u] = true;
         }
-        nodes_target_bounds[b + 1] = nodes_target_bounds[b] + nodes_by_rank[b].size();
+        nodes_target_bounds[b] = nodes.size();  // target b = interval [ntb[b + 1], ntb[b][
     }
 
-    for (node u : nodes_by_rank[upper_bound]) {
-        nodes.push_back(u);
-        in_nodes[u] = true;
-    }
     nodes_target_bounds[upper_bound + 1] = nodes.size();  // helps later (convention)
     assert(nodes.size() == g.nb_nodes());  // all nodes of g were included in 'nodes'
 
 
     for (uint b = lower_bound + 1; b <= upper_bound; ++b) {
-        for (uint s = nodes_target_bounds[b]; s < nodes_target_bounds[b + 1]; ++s) {
+        for (uint s = nodes_target_bounds[b + 1]; s < nodes_target_bounds[b]; ++s) {
             
             // assert que c'est dans le graphe G_b, i.e qu'il y a assez de voisins OK
             node u = nodes[s];
@@ -687,6 +684,13 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     // simple question : here, has g still the same VCdim than before --> seems that yes
     // uint answer = compute_vcdim(ord, kcore_ubs, local_ubs, reduce, sparse, ball2, maxvisits, just_overhead);
 
+    // the reduction did not changed vcdim (except for g_copy2)
+    // g_copy.export_to_file("g_copy.txt");
+    // g_copy2.export_to_file("g_copy2.txt");
+    // new_g.export_to_file("new_g.txt");
+
+    std::vector<node> something = { 38153, 66296, 61693, 98207, 31453 };
+    assert (is_shattered(something, g)); 
 
     while (upper_bound > lower_bound) {
 
@@ -798,13 +802,9 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         for (uint xi = first_candidate_begin; xi < first_candidate_end; ++xi) {
 
-            // ==============================================
-            // NEXT ASSUMPTION is false ???
             node x = nodes[xi]; // Search shattered sets S containing x and nodes after x:
             assert(rank[x] == xi);
             progress(xi - first_candidate_begin, loop_size,1);
-
-            first_shatset_node = x;  // WE HAVE TO CHECK THAT every shattered set begins with this
 
 
             // kcore_ub_cont change au fur et à mesure
@@ -933,14 +933,9 @@ uint vcdim::compute_shattered_with
     bool continue_growing = true;
 
 
-    // THIS IS IMPORTANT
-    assert(size == 0 || shat_set[0] == first_shatset_node);
-    
-
-
     // minimum size of parts to allow to grow to a shattered set of size ub / lb + 1
     // note that with the previous test on ub vs lb, this does not fail with upper_bound
-    uint min_size_part = (1 << ((reverse ? upper_bound - 1 : lower_bound) - size));  /// LLOOL (there never was any -1)
+    uint min_size_part = (1 << ((reverse ? upper_bound - 1 : lower_bound) - size)); 
     // uint min_size_part = (1 << (lower_bound - size));  /// weaker criteria, but necessary if recomb. avoiding
 
 
@@ -994,8 +989,7 @@ uint vcdim::compute_shattered_with
         }
         std::cerr << "(original set is " << shat_set_orig << ")\n";
 
-        std::cerr << "and sh.set table = " << sh.table << "\n";
-
+        // std::cerr << "and sh.set table = " << sh.table << "\n";
         assert(is_shattered(shat_set, g));  // slow but safe 
         
         if (lower_bound >= upper_bound) return lower_bound;  

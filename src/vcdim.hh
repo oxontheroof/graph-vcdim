@@ -99,8 +99,6 @@ class vcdim {
     std::vector<uint> highest_target_g;
     std::vector<uint> highest_target_h;
 
-    node first_shatset_node;
-
 public:
     
     vcdim(const graph & gr, uint known_lb=0, uint vcdim_target=0) ;

@@ -7,6 +7,9 @@
 
 // #include <cstddef>
 #include <iostream>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <vector>
 
 #include "set_system.hh"
@@ -110,6 +113,20 @@ public:
                 add(u, u);
             }
         }
+    }
+
+    void export_to_file(std::string filename) {
+        std::ofstream file(filename);
+
+        for (node u : nodes()) {
+            for (node v : neighbors(u)) {
+                if (u < v) {
+                    file << u << " " << v << std::endl;
+                }
+            }
+        }
+
+        file.close();
     }
 
 
