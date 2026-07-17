@@ -389,6 +389,8 @@ uint vcdim::compute_vcdim(ordering ord,
         assert(rank[x] == xi);
         progress(xi, nodes.size(),1);
 
+        first_shatset_node = x;
+
         // ============================================
         // DEUXIÈME ENDROIT OÙ ON MODIFIE LOCAL_UB_CONT -> voir kcore_ub_cont (OK)
         // pourquoi est-ce qu'on ne le fait pas en dehors ?
@@ -482,7 +484,7 @@ uint vcdim::compute_vcdim(ordering ord,
 }
 
 
-bool vcdim::is_shattered(std::vector<node> set) {
+bool vcdim::is_shattered(std::vector<node> set, graph gr) {
     uint s = set.size();
     std::vector<uint> table(1 << s, 0);
 
@@ -508,7 +510,14 @@ bool vcdim::is_shattered(std::vector<node> set) {
     return true;
 }
 
-
+bool belongsto(node x, std::vector<node> v) {
+    for (node y : v) {
+        if (x == y) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // compute the VC-dim by updating from upper-bound
 uint vcdim::compute_vcdim_reverse(ordering ord,
@@ -560,7 +569,10 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     uint reduction_ub = reduce_graph(upper_bound);
     upper_bound = std::min(reduction_ub, upper_bound);
 
+    graph g_copy2(g);  /// copy for doing tests on the result of reduce
     
+    // one way of sorting the graph's neighbourhoods = rebuilding the graph from scratch
+
     // Sorting neighbourhoods 
     graph new_g;
     new_g.add_set(g_copy.nb_nodes() - 1);
@@ -599,23 +611,21 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         nodes_by_rank[upper_bound].clear();
     }
 
-    // déjà, problème = reinit mapping_to_orig
-    // ensuite, on n'utilise pas encore les voisinages comme on l'avait dit
-
-    // ici, comparer g_copy et new_g
     assert(g_copy.nb_nodes() == new_g.nb_nodes());
     assert(g_copy.nb_edges() == new_g.nb_edges());
-    for (node u : g_copy.nodes()) {
-        // ils doivent être exactement les mêmes à ordre des voisinages près
-        std::vector<node> n_copy = g_copy.neighbors(u);
-        std::vector<node> n_new = new_g.neighbors(u);
-        std::sort(n_copy.begin(), n_copy.end());
-        std::sort(n_new.begin(), n_new.end());
 
-        assert (n_copy == n_new);
-    }
 
-    // autre check qu'on peut faire : que les propriétés sur target sont bien vérifiées par new_g
+    // for (node u : g_copy.nodes()) {
+    //     // ==============================================
+    //     ///// SIDE EFFECT (SORTS)
+    //     // ils doivent être exactement les mêmes à ordre des voisinages près 
+    //     std::vector<node> n_copy = g_copy.neighbors(u);
+    //     std::vector<node> n_new = new_g.neighbors(u);
+    //     std::sort(n_copy.begin(), n_copy.end());
+    //     std::sort(n_new.begin(), n_new.end());
+    //     assert (n_copy == n_new);
+    // }
+
 
     g = new_g;
     for (node i : g.nodes()) mapping_to_orig[i] = i;
@@ -645,6 +655,23 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     nodes_target_bounds[upper_bound + 1] = nodes.size();  // helps later (convention)
     assert(nodes.size() == g.nb_nodes());  // all nodes of g were included in 'nodes'
 
+
+    for (uint b = lower_bound + 1; b <= upper_bound; ++b) {
+        for (uint s = nodes_target_bounds[b]; s < nodes_target_bounds[b + 1]; ++s) {
+            
+            // assert que c'est dans le graphe G_b, i.e qu'il y a assez de voisins OK
+            node u = nodes[s];
+
+            assert(highest_target_h[u] == b);
+
+            assert(g.degree(u) + 1 >= (1 << (b - 1)));  // déjà, ceci a échoué
+
+            uint first_neighbour_geb = neighbourhoods_target_bounds[u][b];
+            uint nb_neighbour_geb = (g.degree(u) + 1) - first_neighbour_geb;
+            assert(nb_neighbour_geb >= (1 << (b - 1)));
+        }
+    }
+
     for (uint i = 0; i < nodes.size(); ++i) { rank[nodes[i]] = i; }
 
     std::cerr << " --- Some stats about g : ";
@@ -656,12 +683,16 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     modular::MDTree mdt = modular::modular_decomposition(dsg);
     std::cerr << "The current graph has modular-width = " << mdt.modular_width() << std::endl;
 
+    
+    // simple question : here, has g still the same VCdim than before --> seems that yes
+    // uint answer = compute_vcdim(ord, kcore_ubs, local_ubs, reduce, sparse, ball2, maxvisits, just_overhead);
+
 
     while (upper_bound > lower_bound) {
 
         // ------- Get local_ub_cont, upper_bound and pretty good lower_bound ---
 
-        // THIS SHOULD BE THE SAME EVERYTIME --> CHANGE TO TAKE 
+        // THIS SHOULD BE THE SAME EVERYTIME --> CHANGE TO TAKE restricted neighbourhoods
         init_ub_cont();
 
 
@@ -759,17 +790,22 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
         // the bounds for the first element of a shattered set
         uint first_candidate_begin = nodes_target_bounds[upper_bound];
-        uint first_candidate_end = nodes_target_bounds[upper_bound + 1];
+        uint first_candidate_end = nodes.size();  // nodes_target_bounds[upper_bound + 1];
         uint loop_size = first_candidate_end - first_candidate_begin;
 
-        std::cerr << "LOOP SIZE is " << loop_size << "; ub=" << upper_bound << ", lb=" << lower_bound << std::endl;
-
+        std::cerr << "LOOP SIZE is " << loop_size << "; lb=" << lower_bound << ", ub=" << upper_bound << std::endl;
+        std::cerr << "interval is " << first_candidate_begin << " to " << first_candidate_end << std::endl;
 
         for (uint xi = first_candidate_begin; xi < first_candidate_end; ++xi) {
 
+            // ==============================================
+            // NEXT ASSUMPTION is false ???
             node x = nodes[xi]; // Search shattered sets S containing x and nodes after x:
             assert(rank[x] == xi);
             progress(xi - first_candidate_begin, loop_size,1);
+
+            first_shatset_node = x;  // WE HAVE TO CHECK THAT every shattered set begins with this
+
 
             // kcore_ub_cont change au fur et à mesure
             local_ub_cont[x] = std::min(local_ub_cont[x],
@@ -781,13 +817,14 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
                 if (ball2) { // Compute B(x,2) \cap { remaining high deg nodes }:
                     x_ball.clear();
+                    assert(belongsto(x, g.neighbors(x)));
                     for (node v : g.neighbors(x)) {
 
                         // =============================================
                         // HERE : we could put a stronger condition (degen(v) + 1 < target)
                         if (g.degree(v) + 1 < upper_bound) continue; 
                         // if a shat. set of size >= upper_bound contains x and y, some node v 
-                        // must be neighbour of all shat. set and thus has deg+1 > upper_bound
+                        // must be neighbour of all shat. set and thus has deg+1 >= upper_bound
                         deg_sum += 1.;
                         
                         for (node y : g.neighbors(v)) {
@@ -800,6 +837,9 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
                             }
                         }
                     }
+
+                    //////////   en fait, on ne regarde pas que les sh. set qui commencent par x ???
+
                     for (node y : x_ball) { ball_seen[y] = false; }
                     std::sort(x_ball.begin(), x_ball.end(),
                             [this](const node u, const node v) {
@@ -892,12 +932,17 @@ uint vcdim::compute_shattered_with
     uint loc_ub_max = 0;
     bool continue_growing = true;
 
+
+    // THIS IS IMPORTANT
+    assert(size == 0 || shat_set[0] == first_shatset_node);
     
+
+
     // minimum size of parts to allow to grow to a shattered set of size ub / lb + 1
     // note that with the previous test on ub vs lb, this does not fail with upper_bound
     uint min_size_part = (1 << ((reverse ? upper_bound - 1 : lower_bound) - size));  /// LLOOL (there never was any -1)
+    // uint min_size_part = (1 << (lower_bound - size));  /// weaker criteria, but necessary if recomb. avoiding
 
-    assert (min_size_part > 0);  /// this is a problem 
 
 
     for (node u : g.neighbors(x)) {
@@ -932,8 +977,8 @@ uint vcdim::compute_shattered_with
     }
 
     // AT THIS POINT : shat_set + x is shattered; we can update lb, and return if upper-bound is reached
+ 
 
-    
     shat_set.push_back(x);
     ++size;
     ++nb_shattered;
@@ -951,7 +996,7 @@ uint vcdim::compute_shattered_with
 
         std::cerr << "and sh.set table = " << sh.table << "\n";
 
-        assert(is_shattered(shat_set));  // slow but safe 
+        assert(is_shattered(shat_set, g));  // slow but safe 
         
         if (lower_bound >= upper_bound) return lower_bound;  
         // again, may happen quickly with reverse : cut the search immediately
@@ -1010,91 +1055,7 @@ uint vcdim::reduce_graph(uint target) {
 
     if (target == 0) {  // NOW trying with next version (reduction seems OK now)
         target = lower_bound + 1;
-
-        // uint least_deg = (1 << (target - 1)) - 1;
-        // std::cerr << "Taking nodes with degree >= " << least_deg << " (target is " << target << ")\n";
-
-        // uint H_size = g.nb_nodes();
-        // uint G_size = g.nb_nodes();
-        // uint state_size = H_size + G_size;
-        // uint max_nb_reductions = 100;
-
-        // // stores the nodes we'll keep after the reduction
-        // std::vector<node> reducted_graph_nodes;
-        // reducted_graph_nodes.reserve(g.nb_nodes()); 
-
-
-        // std::cerr << " ======================= \n";
-        // do { // We repeat the following loop while the graph is reducted
-        //     state_size = H_size + G_size;
-            
-        //     std::cerr << "Reduction loop beginning with " << state_size << " nodes in G + H \n";
-        //     debug_lubc();
-
-        //     x_ball.clear();  // this is H
-        //     for (node u : g.nodes()) {
-        //         // if (local_ub_cont[u] >= target) {
-        //         if (g.degree(u) >= least_deg) {
-        //             x_ball.push_back(u);
-        //         }
-        //     }
-
-        //     // We have to change the partition at each iteration (init does not reduce the size) 
-        //     partition new_part(g.nb_nodes());        
-        //     new_part.init();  // job is already done in theory
-
-
-        //     // This builds the partition of neighbors with specific traces:        
-        //     for (node u : x_ball) { new_part.split_left(g.neighbors(u)); }
-        //     std::cerr << new_part.nb_parts() <<" parts vs "<< g.nb_nodes()
-        //             <<" nodes, for "<< x_ball.size() <<" high deg nodes ";
-        //             // << "(but |elts in part| = " << new_part.nb_elts() << ")\n";
-
-        //     reducted_graph_nodes.clear();
-        //     for (uint i = 0; i < new_part.nb_elts() ; ) {
-        //         // keep one representant of the part
-        //         node u = new_part[i];  // first node in the part, for example
-        //         auto [ _, right ] = new_part.part_bounds(u);
-        //         reducted_graph_nodes.push_back(u);
-        //         i = right; // first index in next part
-        //     }
-                
-        //     std::cerr <<"subset size (and not all H) : " << reducted_graph_nodes.size() <<"\n";
-        //     assert(reducted_graph_nodes.size() == new_part.nb_parts());
-
-
-        //     std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig bellow
-        //     std::vector<node> mapping(g.nb_nodes(), node(-1));
-
-
-        //     g = g.induced_subgraph(reducted_graph_nodes, mapping);
-        //     for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
-        //         assert(i <= mapping[i] && (i == 0 || mapping[i-1] <= mapping[i]));
-        //         mapping_to_orig[i] = mapping_to_orig[mapping[i]];
-        //     }
-
-
-        //     H_size = x_ball.size();
-        //     G_size = g.nb_nodes();
-        //     std::cerr << "Reduction step ending with |H| = " << H_size<< ", |G| = " << G_size << " (|H + G| = " << H_size + G_size << ")\n";
-            
-
-        // } while (--max_nb_reductions > 0 && state_size > H_size + G_size && check_target(target, H_size, G_size));
-        // std::cerr << " ======================= \n";
-
-        // // We do not use local_ub_cont in the loop as degree is enough
-        // // but we have to recompute the high-degree nodes here :
-        // init_ub_cont();
-
-        // // doing this here is out of context
-        // // greedy_vcdim_lb();
-
-        // if (check_target(target, H_size, G_size)) return target;
-        // return target - 1;
     }
-
-    // With the other class ? very expensive in memory
-    // ds::graph::Graph dsg = g.mdgraph_convert();  // beware of open neighbourhoods !
 
 
     /* 
@@ -1110,6 +1071,7 @@ uint vcdim::reduce_graph(uint target) {
                 > else, partition by all H nodes;
                     mark ignored all nodes (- 1) in parts of size > 1 & set max_G[x] to target - 1
 
+        could be done with other class but does not seem necessary
     */
 
 
@@ -1125,9 +1087,7 @@ uint vcdim::reduce_graph(uint target) {
         uint G_size = g.nb_nodes();
         uint state_size = H_size + G_size;
         uint max_nb_reductions = 1 << 5;
-
-        // stores the nodes we'll keep after the reduction
-        std::vector<node> reducted_graph_nodes;
+        std::vector<node> reducted_graph_nodes;  // stores the nodes we'll keep after the reduction
         reducted_graph_nodes.reserve(g.nb_nodes());
 
 

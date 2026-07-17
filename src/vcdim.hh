@@ -99,6 +99,8 @@ class vcdim {
     std::vector<uint> highest_target_g;
     std::vector<uint> highest_target_h;
 
+    node first_shatset_node;
+
 public:
     
     vcdim(const graph & gr, uint known_lb=0, uint vcdim_target=0) ;
@@ -147,7 +149,7 @@ public:
     void init_bounds(bool print=false) ; // rather slow upper bounds
 
     void debug_lubc();  // just to debug local_ub_cont
-    bool is_shattered(std::vector<node> set);  // tests if a given set is shattered (by computing all traces)
+    bool is_shattered(std::vector<node> set, graph gr);  // tests if a given set is shattered (by computing all traces)
 
 
 private:
