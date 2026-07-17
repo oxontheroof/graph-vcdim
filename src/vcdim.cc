@@ -633,6 +633,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
 
     // Sort nodes : use nodes_by_rank again, same technique
+    // target b = interval [ntb[b + 1], ntb[b][
     std::vector<uint> nodes_target_bounds(upper_bound + 2, 0);
 
     for (node u : g.nodes()) {  // NO FILTERING this time !
@@ -649,7 +650,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         nodes_target_bounds[b] = nodes.size();  // target b = interval [ntb[b + 1], ntb[b][
     }
 
-    nodes_target_bounds[upper_bound + 1] = nodes.size();  // helps later (convention)
+    nodes_target_bounds[upper_bound + 1] = 0;  // helps later (convention)
     assert(nodes.size() == g.nb_nodes());  // all nodes of g were included in 'nodes'
 
 
@@ -658,14 +659,26 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
             
             // assert que c'est dans le graphe G_b, i.e qu'il y a assez de voisins OK
             node u = nodes[s];
+            uint min_deg = (1 << (b - 1));
+
 
             assert(highest_target_h[u] == b);
 
-            assert(g.degree(u) + 1 >= (1 << (b - 1)));  // déjà, ceci a échoué
+            assert(g.degree(u) + 1 >= min_deg);
+
+            // other check: 
+            uint nb_neighbour_geb2 = 0;
+            for (node v: g.neighbors(u)) {
+                if (highest_target_g[v] >= b) ++nb_neighbour_geb2;
+            }
+            assert(nb_neighbour_geb2 >= min_deg);
 
             uint first_neighbour_geb = neighbourhoods_target_bounds[u][b];
             uint nb_neighbour_geb = (g.degree(u) + 1) - first_neighbour_geb;
-            assert(nb_neighbour_geb >= (1 << (b - 1)));
+            assert(nb_neighbour_geb >= min_deg);
+
+            assert(nb_neighbour_geb == nb_neighbour_geb2);
+
         }
     }
 
@@ -793,8 +806,8 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         */
 
         // the bounds for the first element of a shattered set
-        uint first_candidate_begin = nodes_target_bounds[upper_bound];
-        uint first_candidate_end = nodes.size();  // nodes_target_bounds[upper_bound + 1];
+        uint first_candidate_begin = 0;  // nodes_target_bounds[upper_bound + 1];
+        uint first_candidate_end = nodes_target_bounds[upper_bound];
         uint loop_size = first_candidate_end - first_candidate_begin;
 
         std::cerr << "LOOP SIZE is " << loop_size << "; lb=" << lower_bound << ", ub=" << upper_bound << std::endl;
@@ -1043,9 +1056,6 @@ bool check_target(uint target, uint H_size, uint G_size) {
 
 uint vcdim::reduce_graph(uint target) {
     // all possible reductions here (H, then G, [then ???])
-
-    // ========================================
-    // NOTE previous is contained in that nasty box below
 
     if (target == 0) {  // NOW trying with next version (reduction seems OK now)
         target = lower_bound + 1;
