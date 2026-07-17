@@ -1091,8 +1091,11 @@ uint vcdim::reduce_graph(uint target) {
         uint G_size = g.nb_nodes();
         uint state_size = H_size + G_size;
         uint max_nb_reductions = 1 << 5;
-        std::vector<node> reducted_graph_nodes;  // stores the nodes we'll keep after the reduction
-        reducted_graph_nodes.reserve(g.nb_nodes());
+
+        // =================================
+        /// trying version without deleting high-degree vertices immediately --> only need x_ball
+        std::vector<node> h_nodes;  // stores the nodes we'll keep after the reduction
+        h_nodes.reserve(g.nb_nodes());
 
 
         std::cerr << " ======================= \n";
@@ -1102,13 +1105,17 @@ uint vcdim::reduce_graph(uint target) {
             std::cerr << "Reduction loop beginning with |G|+|H| = " << state_size << "\n";
             debug_lubc();
 
-            x_ball.clear();  // this is H
+            h_nodes.clear();  // will contain nodes of H only
+            x_ball.clear();  // will contain all nodes of the graph
             for (node u : g.nodes()) {
                 // if (local_ub_cont[u] >= target) {
                 if (g.degree(u) >= least_deg) {
                     x_ball.push_back(u);
+                    h_nodes.push_back(u);
                 }
             }
+            // we can get the size of H only at this time now
+            H_size = x_ball.size();
 
             // We have to change the partition at each iteration (init does not reduce the size) 
             partition new_part(g.nb_nodes());
@@ -1116,31 +1123,37 @@ uint vcdim::reduce_graph(uint target) {
 
 
             // This builds the partition of neighbors with specific traces:        
-            for (node u : x_ball) { new_part.split_left(g.neighbors(u)); }
+            for (node u : h_nodes) { new_part.split_left(g.neighbors(u)); }
             std::cerr << new_part.nb_parts() <<" parts vs "<< g.nb_nodes()
-                    <<" nodes, for "<< x_ball.size() <<" high deg nodes ";
+                    <<" nodes, for "<< h_nodes.size() <<" high deg nodes ";
 
-            reducted_graph_nodes.clear();
+            // reducted_graph_nodes.clear();
             for (uint i = 0; i < new_part.nb_elts() ; ) {
                 // keep one representant of the part
                 node u = new_part[i];  // first node in the part, for example
                 auto [ _, right ] = new_part.part_bounds(u);
-                reducted_graph_nodes.push_back(u);
+                
+                if (g.degree(u) < least_deg) {  // careful not to take twice the same vertex
+                    x_ball.push_back(u);
+                }
+                
                 i = right; // first index in next part
             }
-            assert(reducted_graph_nodes.size() == new_part.nb_parts());
+            assert(x_ball.size() >= new_part.nb_parts());
 
 
-            std::sort(reducted_graph_nodes.begin(), reducted_graph_nodes.end()); // to allow update of mapping_to_orig
+            std::sort(x_ball.begin(), x_ball.end()); // to allow update of mapping_to_orig
             std::vector<node> mapping(g.nb_nodes(), node(-1));
 
-            g = g.induced_subgraph(reducted_graph_nodes, mapping);
-            for (uint i=0; i < reducted_graph_nodes.size(); ++i) {
+            g = g.induced_subgraph(x_ball, mapping);
+            for (uint i=0; i < x_ball.size(); ++i) {
                 assert(i <= mapping[i] && (i == 0 || mapping[i-1] <= mapping[i]));
                 mapping_to_orig[i] = mapping_to_orig[mapping[i]];
             }
 
-            H_size = x_ball.size();
+            assert(x_ball.size() == g.nb_nodes());
+
+            // H_size = x_ball.size();
             G_size = g.nb_nodes();
             std::cerr << "Reduction step ending with |H| = " << H_size << ", |G| = " << G_size << " (|H|+|G| = " << H_size + G_size << ")\n";            
 
@@ -1154,7 +1167,7 @@ uint vcdim::reduce_graph(uint target) {
             for (node u : g.nodes()) {
                 highest_target_g[mapping_to_orig[u]] = t;
             }
-            for (node u : x_ball) {
+            for (node u : h_nodes) {
                 highest_target_h[mapping_to_orig[u]] = t;
             }
         } else { 
