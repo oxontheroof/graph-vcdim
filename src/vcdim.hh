@@ -146,10 +146,6 @@ public:
 
     void init_bounds(bool print=false) ; // rather slow upper bounds
 
-    void debug_lubc();  // just to debug local_ub_cont
-    bool is_shattered(std::vector<node> set, graph gr);  // tests if a given set is shattered (by computing all traces)
-
-
 private:
 
     // Init local bounds (NOT global)
@@ -206,4 +202,5 @@ uint vcdim_lower_bound(const graph& g, const bool exact_vcdim = false) ;
 
 uint vcdim_ub_on_high_degrees(const graph g);
 
+bool is_shattered(std::vector<node> set, graph gr);  // tests if a given set is shattered (by computing all traces)
 
