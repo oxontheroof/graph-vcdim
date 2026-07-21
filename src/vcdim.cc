@@ -508,7 +508,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
     // --------- Reduce the graph at a maximum and build all intermediary G / H ------ //
 
-    graph g_copy(g);
+    graph original_g(g);
     uint reduction_ub = reduce_graph(upper_bound);
     upper_bound = std::min(reduction_ub, upper_bound);
     /// g.export_to_file("reduced_vcdim-reverse.txt");
@@ -518,54 +518,48 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
     // Sorting neighbourhoods 
     graph new_g;
-    new_g.add_set(g_copy.nb_nodes() - 1);
+    new_g.add_set(original_g.nb_nodes() - 1);
     
-    // a vector of indices for each neighbourhood, the bound jumps
-    std::vector<std::vector<uint>> neighbourhoods_target_bounds(
-        g_copy.nb_nodes(), 
-        std::vector<uint>(upper_bound + 1, 0));
+    // a vector of indices for each neighbourhood
+    // property : target b = [ neigh_tb[b + 1], neigh_tb[b] [
+    std::vector<std::vector<uint>> neighbourhoods_target_bounds_g(
+        original_g.nb_nodes(), 
+        std::vector<uint>(upper_bound + 2, 0));
+    
 
-    // in a neighbourhood, a vector of nodes for each bound level 
+    // a vector of nodes for each bound level 
     std::vector<std::vector<node>> nodes_by_rank(
         upper_bound + 1, 
         std::vector<node>(0));
 
-    for (uint b = 0; b < upper_bound + 1; ++b ) nodes_by_rank[b].reserve(g_copy.nb_nodes());
+    for (uint b = 0; b < upper_bound + 1; ++b ) nodes_by_rank[b].reserve(original_g.nb_nodes());
 
 
-    for (node u : g_copy.nodes()) {
-        // neighbourhoods_target_bounds[u].reserve(upper_bound + 1);
-        for (node v : g_copy.neighbors(u)) {
+    for (node u : original_g.nodes()) {
+        for (node v : original_g.neighbors(u)) {
             nodes_by_rank[highest_target_g[v]].push_back(v);
         }
-
-        // neighbourhoods_target_bounds[u][0] = 0;
-        for (uint b = 0; b < upper_bound; ++b) {
+        for (int b = upper_bound; b >= 0; --b) {
             for (node v : nodes_by_rank[b]) {
                 new_g.add(u, v);  // this should add vertices in the corresponding order
             }
-            neighbourhoods_target_bounds[u][b + 1] = neighbourhoods_target_bounds[u][b] + nodes_by_rank[b].size();
             nodes_by_rank[b].clear();
-        }
-        
-        for (node v : nodes_by_rank[upper_bound]) {  // the last one apart
-            new_g.add(u, v);
-        }
-        nodes_by_rank[upper_bound].clear();
+            neighbourhoods_target_bounds_g[u][b] = new_g.neighbors(u).size();
+        }        
     }
 
-    assert(g_copy.nb_nodes() == new_g.nb_nodes());
-    assert(g_copy.nb_edges() == new_g.nb_edges());
+    assert(original_g.nb_nodes() == new_g.nb_nodes());
+    assert(original_g.nb_edges() == new_g.nb_edges());
 
-    g = new_g;
-    for (node i : g.nodes()) mapping_to_orig[i] = i;
+    for (node i : new_g.nodes()) mapping_to_orig[i] = i;
 
 
     // Sort nodes : use nodes_by_rank again, same technique
-    // target b = interval [ntb[b + 1], ntb[b][
-    std::vector<uint> nodes_target_bounds(upper_bound + 2, 0);
-
-    for (node u : g.nodes()) {  // NO FILTERING this time !
+    // property : highest_h b = interval [ntb[b + 1], ntb[b][
+    // |highest_h >= b| = ntb[b]
+    std::vector<uint> nodes_target_bounds_h(upper_bound + 2, 0);
+    
+    for (node u : new_g.nodes()) {  // NO FILTERING this time !
         nodes_by_rank[highest_target_h[u]].push_back(u);
     }
     
@@ -576,15 +570,15 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
             nodes.push_back(u);
             in_nodes[u] = true;
         }
-        nodes_target_bounds[b] = nodes.size();  // target b = interval [ntb[b + 1], ntb[b][
+        nodes_target_bounds_h[b] = nodes.size();  // target b = interval [ntb[b + 1], ntb[b][
     }
 
-    nodes_target_bounds[upper_bound + 1] = 0;  // helps later (convention)
-    assert(nodes.size() == g.nb_nodes());  // all nodes of g were included in 'nodes'
+    nodes_target_bounds_h[upper_bound + 1] = 0;  // helps later (convention)
+    assert(nodes.size() == new_g.nb_nodes());  // all nodes of g were included in 'nodes'
 
 
     for (uint b = lower_bound + 1; b <= upper_bound; ++b) {
-        for (uint s = nodes_target_bounds[b + 1]; s < nodes_target_bounds[b]; ++s) {
+        for (uint s = nodes_target_bounds_h[b + 1]; s < nodes_target_bounds_h[b]; ++s) {
             
             // assert que c'est dans le graphe G_b, i.e qu'il y a assez de voisins OK
             node u = nodes[s];
@@ -593,20 +587,21 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
             assert(highest_target_h[u] == b);
 
-            assert(g.degree(u) + 1 >= min_deg);
+            assert(new_g.degree(u) + 1 >= min_deg);
+
+            uint first_neighbour_geb = 0; // neighbourhoods_target_bounds[u][b + 1];
+            uint nb_neighbour_geb = neighbourhoods_target_bounds_g[u][b] - first_neighbour_geb;
 
             // other check: 
             uint nb_neighbour_geb2 = 0;
-            for (node v: g.neighbors(u)) {
+            for (node v: new_g.neighbors(u)) {
                 if (highest_target_g[v] >= b) ++nb_neighbour_geb2;
             }
+
+            
+            assert(nb_neighbour_geb == nb_neighbour_geb2);  /// this fails
+            assert(nb_neighbour_geb >= min_deg);   /// this assertion fails
             assert(nb_neighbour_geb2 >= min_deg);
-
-            uint first_neighbour_geb = neighbourhoods_target_bounds[u][b];
-            uint nb_neighbour_geb = (g.degree(u) + 1) - first_neighbour_geb;
-            assert(nb_neighbour_geb >= min_deg);
-
-            assert(nb_neighbour_geb == nb_neighbour_geb2);
 
         }
     }
@@ -614,21 +609,40 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
     for (uint i = 0; i < nodes.size(); ++i) { rank[nodes[i]] = i; }
 
     std::cerr << " --- Some stats about g : ";
-    g.stats();
+    new_g.stats();
 
     std::cerr << "Converting to mdgraph ...\n";
-    ds::graph::Graph dsg = g.mdgraph_convert();
+    ds::graph::Graph dsg = new_g.mdgraph_convert();
     std::cerr << "Computing mod-decomp ...\n";
     modular::MDTree mdt = modular::modular_decomposition(dsg);
     std::cerr << "The current graph has modular-width = " << mdt.modular_width() << std::endl;
 
     /// simple debug test : here, has g still the same VCdim than before ? (use compute_vcdim)
 
+    // to use the graph reduction, we update g at each step by adding missing vertices
+    graph g_empty;  // preparation of g
+    g_empty.add_set(new_g.nb_nodes() - 1);
+    g_empty.add_elt(new_g.nb_nodes() - 1);
+
+    g = g_empty;  // we init before the loop to an empty graph
+
+
     while (upper_bound > lower_bound) {
+        
+        for (node u : new_g.nodes()) {
+            if (highest_target_g[u] >= upper_bound) {
+                for (uint vi = neighbourhoods_target_bounds_g[u][upper_bound + 1]; /// this seems to be
+                    vi < neighbourhoods_target_bounds_g[u][upper_bound]; ++vi) {
+                        node v = new_g.neighbors(u)[vi];
+                        g.add(u, v);
+                    }
+            }
+        }  /// this would work when replacing by g = new_g
+
 
         // ------- Get local_ub_cont, upper_bound and pretty good lower_bound ---
 
-        /// --> CHANGE TO TAKE restricted neighbourhoods
+        /// --> CHANGE TO TAKE restricted neighbourhoods; see with
         init_ub_cont();
 
 
@@ -713,8 +727,8 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         */
 
         // the bounds for the first element of a shattered set
-        uint first_candidate_begin = 0;  // nodes_target_bounds[upper_bound + 1];
-        uint first_candidate_end = nodes_target_bounds[upper_bound];
+        uint first_candidate_begin = 0;
+        uint first_candidate_end = nodes_target_bounds_h[upper_bound];
         uint loop_size = first_candidate_end - first_candidate_begin;
 
         std::cerr << "loop size : " << loop_size << "; lb=" << lower_bound << ", ub=" << upper_bound << std::endl;
@@ -1058,12 +1072,11 @@ uint vcdim::reduce_graph(uint target) {
 
         if (check_target(t, H_size, G_size)) {
             // At this point : g contains non-redundant nodes, h_nodes contains high-degree nodes
-            // we use mapping_to_orig
+            // we use mapping_to_orig : g -> original_graph
             for (node u : g.nodes()) {
-                highest_target_g[mapping_to_orig[u]] = t;
-            }
-            for (node u : h_nodes) {  /// BUGBUGBUG here ! h_nodes was previous mapping_to_orig
-                highest_target_h[mapping_to_orig[u]] = t;
+                node mu = mapping_to_orig[u];
+                highest_target_g[mu] = t;
+                if (g.degree(u) >= least_deg) highest_target_h[mu] = t;
             }
         } else { 
             last_check_target = false; 
