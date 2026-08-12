@@ -151,7 +151,7 @@ int main (int argc, char **argv) {
             }
             vcdim vcg(g);
             std::cerr << "\n ===== Computing with reverse DFS ===== \n";
-            ordering ord = ordering(opt_uint_arg(1));
+            ordering ord = ordering(opt_uint_arg(0));  // replaced 1 by 0
             bool kcore_ubs = bool(opt_uint_arg(0));  // replaced 1 by 0
             bool local_ubs = bool(opt_uint_arg(0));
             bool reduce = bool(opt_uint_arg(1));  // replaced 0 by 1

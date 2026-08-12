@@ -49,7 +49,8 @@ class vcdim {
     set_elts shat_set; // Current shattered set explored (top of the stack).
     shat_set_table empty_shat_set; // Table corresponding to an empty shat set.
     std::vector<uint> ball_size; // Size of ball of radius 2 of a node.
-    
+    std::vector<node> shat_set_orig;
+
 
     // ===================================================================
     // LOCAL UPPER BOUNDS : use the existing implementations for reduction !!
@@ -145,6 +146,8 @@ public:
     uint64_t compute_nb_shattered(uint lb);
 
     void init_bounds(bool print=false) ; // rather slow upper bounds
+
+    void init_shat_set_orig();
 
 private:
 
