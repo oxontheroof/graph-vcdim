@@ -313,10 +313,10 @@ uint vcdim::compute_vcdim(ordering ord,
         }
         
     } else {
-
-        std::sort(nodes.begin(), nodes.end());
+        // this was a bad idea
+        // std::sort(nodes.begin(), nodes.end());
     }
-    // else, no ordering OR ordering of highest_target
+    // else, no ordering 
 
     
     // ------------ rank high deg nodes according to ordering ---------------
@@ -621,7 +621,7 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
 
     /// some asserts on the previous work
-    for (uint b = lower_bound + 1; b <= upper_bound; ++b) {
+    for (uint b = 0; b <= upper_bound; ++b) {
         for (uint s = nodes_target_bounds_h[b + 1]; s < nodes_target_bounds_h[b]; ++s) {
             
             node u = nodes[s];
@@ -708,7 +708,8 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
         }
         
     } else {
-        std::sort(nodes.begin(), nodes.end());  // order of entry
+        // this was a bad idea
+        // std::sort(nodes.begin(), nodes.end());  // order of entry
     }
 
 
@@ -756,18 +757,17 @@ uint vcdim::compute_vcdim_reverse(ordering ord,
 
     while (upper_bound > lower_bound) {
         
-        if (reduce) {
-                for (node u : new_g.nodes()) {  // (this loop could be made linear)
-                if (highest_target_g[u] >= upper_bound) {
-                    // small correction : distinguish just added nodes and already used nodes
-                    for (uint vi = (highest_target_g[u] > upper_bound ? neighbourhoods_target_bounds_g[u][upper_bound + 1] : 0);
-                        vi < neighbourhoods_target_bounds_g[u][upper_bound]; ++vi) {
-                            node v = new_g.neighbors(u)[vi];
-                            g.add(u, v);
-                    }
-                } 
-            }
+        for (node u : new_g.nodes()) {  // (this loop could be made linear)
+            if (highest_target_g[u] >= upper_bound) {
+                // small correction : distinguish just added nodes and already used nodes
+                for (uint vi = (highest_target_g[u] > upper_bound ? neighbourhoods_target_bounds_g[u][upper_bound + 1] : 0);
+                    vi < neighbourhoods_target_bounds_g[u][upper_bound]; ++vi) {
+                        node v = new_g.neighbors(u)[vi];
+                        g.add(u, v);
+                }
+            } 
         }
+        
         
         std::cerr << " --- Some stats about g : \n";
         /// g.stats();  
@@ -1124,8 +1124,11 @@ bool check_target(uint target, uint H_size, uint G_size) {
 
 uint vcdim::reduce_graph(uint target) {
 
+    uint lowest = 1;
+
     if (target == 0) {  // not provided in original version
         target = lower_bound + 1;
+        lowest = lower_bound + 1;
     }
 
     bool last_check_target = true;
@@ -1133,7 +1136,7 @@ uint vcdim::reduce_graph(uint target) {
     h_nodes.reserve(g.nb_nodes());
     uint max_nb_reductions = 1 << 5;
 
-    for (uint t = lower_bound + 1; t <= target && last_check_target; ++t) {
+    for (uint t = lowest; t <= target && last_check_target; ++t) {
         // we make the reduction for t
 
         uint least_deg = (1 << (t - 1)) - 1;
