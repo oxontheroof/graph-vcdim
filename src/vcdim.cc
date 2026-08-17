@@ -209,34 +209,10 @@ uint vcdim::compute_vcdim(ordering ord,
     if (reduce) {
         uint redub = reduce_graph();  // only does one step -- for lower_bound + 1
         if (redub <= lower_bound) return lower_bound;
-        
-        // we re-build the graph in the same fashion than reverse
-        graph g_empty;  // preparation of g
-        g_empty.add_set(original_g.nb_nodes() - 1);
-        g_empty.add_elt(original_g.nb_nodes() - 1);
 
-        g = g_empty;  // we init before the loop to an empty graph
-        
-        uint nb_nodes = 0;
-
-        for (node u : original_g.nodes()) {  // (this loop could be made linear)
-            if (highest_target_h[u] > lower_bound) {
-                ++nb_nodes;
-                // small correction : distinguish just added nodes and already used nodes
-                for (node v : original_g.neighbors(u)) {
-                        if (highest_target_g[v] > lower_bound) g.add(u, v);
-                    }
-                if (g.neighbors(u).size() > 0) {
-                    local_ub_cont[u] = 1 + log_2(g.degree(u) + 1);  // don't forget + 1 here
-                    assert(local_ub_cont[u] > lower_bound);
-                } else {  // for deactivated nodes in this algorithm
-                    g.add(u, u);
-                    local_ub_cont[u] = 0;
-                }
-            }
-            mapping_to_orig[u] = u; 
-        }
-        std::cerr << "nb_nodes=" << nb_nodes << std::endl;
+        // else, the reduced graph is already built;
+        // only local_ub_cont has to be updated in accordance with mapping_to_orig :
+        init_ub_cont();
     }
     
     // --------- Only high deg nodes can be part of a large shattered set ---
